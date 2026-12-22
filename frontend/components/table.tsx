@@ -33,7 +33,16 @@ interface DataTableProps<T> {
     inputClassName?: string;
   };
   filters?: ReactNode;
+  /**
+   * Makes the whole row clickable (e.g. open the view drawer). Clicks on
+   * buttons, links, inputs, checkboxes or anything marked data-no-row-click
+   * are ignored, so the Actions cell keeps working.
+   */
+  onRowClick?: (row: T) => void;
 }
+
+const INTERACTIVE_SELECTOR =
+  "button, a, input, select, textarea, label, [role='checkbox'], [role='menuitem'], [data-no-row-click]";
 
 export function DataTable<T>({
   data,
@@ -49,6 +58,7 @@ export function DataTable<T>({
   button,
   searchInput,
   filters,
+  onRowClick,
 }: DataTableProps<T>) {
   if (loading) {
     return (
@@ -154,7 +164,31 @@ export function DataTable<T>({
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {data.map((row, index) => (
-                  <tr key={index} className="hover:bg-gray-50">
+                  <tr
+                    key={index}
+                    className={`hover:bg-gray-50 ${onRowClick ? "cursor-pointer" : ""}`}
+                    onClick={
+                      onRowClick
+                        ? (e) => {
+                            const target = e.target as HTMLElement;
+                            if (target.closest(INTERACTIVE_SELECTOR)) return;
+                            onRowClick(row);
+                          }
+                        : undefined
+                    }
+                    onKeyDown={
+                      onRowClick
+                        ? (e) => {
+                            if (e.target !== e.currentTarget) return;
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              onRowClick(row);
+                            }
+                          }
+                        : undefined
+                    }
+                    tabIndex={onRowClick ? 0 : undefined}
+                  >
                     {columns.map((column) => (
                       <td
                         key={`${index}-${column.key}`}
