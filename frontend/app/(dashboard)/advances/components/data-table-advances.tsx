@@ -41,6 +41,7 @@ import { AdvanceRequestForm } from "@/app/(dashboard)/myadvances/components/adva
 import { toast } from "sonner";
 import { payrunAPI } from "@/services/api/payrun";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions, actionIconFor, isDestructiveAction } from "@/components/row-actions";
 import { useAuth } from "@/lib/AuthContext";
 import { cn } from "@/lib/utils";
 
@@ -383,37 +384,25 @@ const AdvanceTable: React.FC<AdvanceTableProps> = ({ onChanged }) => {
       header: "Requested",
       cell: (a) => formatDate(a.request_date),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (a) => {
         const available = getAvailableActions(a, userType);
         return (
-          <div className="flex items-center gap-1 flex-wrap">
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                urlDrawer.show(a);
-              }}
-              className="h-7 w-7 p-0 text-gray-500 hover:text-gray-700"
-              title="View details"
-            >
-              <Eye className="h-3.5 w-3.5" />
-            </Button>
-            {available.map((action) => (
-              <Button
-                key={action}
-                size="sm"
-                variant="outline"
-                onClick={() => openAction(a, action)}
-                className={actionButtonClass(action)}
-                title={ACTION_LABELS[action]}
-              >
-                {ACTION_LABELS[action]}
-              </Button>
-            ))}
-          </div>
+          <RowActions
+            layout="menu"
+            actions={[
+              { key: "view", label: "View details", icon: Eye, onClick: () => urlDrawer.show(a) },
+              ...available.map((action) => ({
+                key: action,
+                label: ACTION_LABELS[action],
+                icon: actionIconFor(action),
+                variant: isDestructiveAction(action) ? ("destructive" as const) : ("default" as const),
+                onClick: () => openAction(a, action),
+              })),
+            ]}
+          />
         );
       },
     },
@@ -534,6 +523,7 @@ const AdvanceTable: React.FC<AdvanceTableProps> = ({ onChanged }) => {
           <DataTable
             data={advances}
             columns={columns}
+            onRowClick={(a) => urlDrawer.show(a)}
             pagination={{
               page: filters.page ?? 1,
               limit: filters.per_page ?? 10,
