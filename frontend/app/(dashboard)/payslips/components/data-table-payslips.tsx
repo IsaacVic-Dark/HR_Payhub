@@ -15,6 +15,7 @@ import { PayslipSendDialog } from "@/app/(dashboard)/payslips/components/payslip
 import { PayslipViewDrawer } from "@/app/(dashboard)/payslips/components/payslip-view-drawer";
 import { toast } from "sonner";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { useAuth } from "@/lib/AuthContext";
 
 // ─── Helper: format KES currency ────────────────────────────────────────────
@@ -312,43 +313,18 @@ const PayslipTable: React.FC = () => {
       header: "Status",
       cell: (p) => getStatusBadge(p.status),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (p) => (
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => handleViewClick(p)}
-            className="h-8 w-8 p-0"
-            title="View payslip"
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-          {p.pdf_path && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => handleDownloadClick(p)}
-              className="h-8 w-8 p-0"
-              title="Download PDF"
-            >
-              <Download className="h-4 w-4" />
-            </Button>
-          )}
-          {p.status === "generated" && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => handleSendClick(p)}
-              className="h-8 w-8 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-              title="Send payslip"
-            >
-              <Send className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
+        <RowActions
+          layout="menu"
+          actions={[
+            { key: "view", label: "View payslip", icon: Eye, onClick: () => handleViewClick(p) },
+            { key: "download", label: "Download PDF", icon: Download, hidden: !p.pdf_path, onClick: () => handleDownloadClick(p) },
+            { key: "send", label: "Send payslip", icon: Send, hidden: p.status !== "generated", onClick: () => handleSendClick(p) },
+          ]}
+        />
       ),
     },
   ];
@@ -490,6 +466,7 @@ const PayslipTable: React.FC = () => {
           <DataTable
             data={payslips}
             columns={columns}
+            onRowClick={(p) => handleViewClick(p)}
             pagination={{
               page: filters.page ?? 1,
               limit: filters.per_page ?? 10,

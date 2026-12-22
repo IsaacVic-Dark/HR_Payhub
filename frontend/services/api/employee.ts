@@ -19,6 +19,18 @@ type EmployeeType = {
     grade: string | null;
   };
   department_id?: number;
+  // GET /employees maps department_id into a nested object (mapEmployeeRelations),
+  // so read the department from here, not from department_id.
+  department?: { id: number | null; name: string | null };
+  // ...and reports_to into report_to.
+  report_to?: {
+    id: number | null;
+    firstname: string | null;
+    middlename: string | null;
+    surname: string | null;
+    email: string | null;
+  };
+  personalemail?: string;
   reports_to: number | null;
   base_salary: string;
   bank_account_number: string | null;
@@ -107,9 +119,10 @@ interface CreateEmployeeData {
   employment_type: EmploymentType;
   work_location: WorkLocation;
   username: string;
-  personal_email?: string;
-  first_name: string;
-  middle_name?: string;
+  // Backend (EmployeeController::store) validates these exact keys.
+  personalemail: string; // NOT NULL + UNIQUE in the employees table
+  firstname: string;
+  middlename?: string;
   surname: string;
   workemail?: string;
 }
@@ -130,9 +143,9 @@ interface UpdateEmployeeData {
   employment_type?: EmploymentType;
   work_location?: WorkLocation;
   username?: string;
-  personal_email?: string;
-  first_name?: string;
-  middle_name?: string;
+  personalemail?: string;
+  firstname?: string;
+  middlename?: string;
   surname?: string;
   workemail?: string;
 }

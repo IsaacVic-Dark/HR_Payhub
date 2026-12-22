@@ -2,7 +2,7 @@
 
 import { useUrlDrawer } from "@/hooks/use-url-drawer";
 import React, { useState, useEffect, useCallback } from "react";
-import { Filter, Search, Plus, Eye } from "lucide-react";
+import { Filter, Search, Plus, Eye, Pencil, Trash2 } from "lucide-react";
 import { employeeAPI, EmployeeType } from "@/services/api/employee";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +12,7 @@ import {
 } from "@/app/(dashboard)/employees/components/employee-drawer";
 import { toast } from "sonner";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { useAuth } from "@/lib/AuthContext";
 import { formatCurrency } from "@/utils/currency";
 import {
@@ -25,6 +26,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useDrawerParams } from "@/hooks/use-drawer-params";
+
+// GET /employees returns the manager as a nested `report_to` object.
+const reportToName = (e: EmployeeType) =>
+  [e.report_to?.firstname, e.report_to?.surname].filter(Boolean).join(" ");
 
 type DrawerEmployeeStatus =
   | "active"
@@ -116,15 +121,9 @@ const DataTableEmployees: React.FC<DataTableEmployeesProps> = ({
       setError(null);
 
       const filters: {
-        department?: string;
-        status?: string;
-        job_title?: string;
         sort_by: string;
         sort_order: "asc" | "desc";
       } = {
-        department: selectedDepartment || undefined,
-        status: selectedStatus || undefined,
-        job_title: selectedJobTitle || undefined,
         sort_by: "created_at",
         sort_order: "desc",
       };
@@ -182,9 +181,6 @@ const DataTableEmployees: React.FC<DataTableEmployeesProps> = ({
   }, [
     user?.organization_id,
     searchTerm,
-    selectedDepartment,
-    selectedStatus,
-    selectedJobTitle,
     limit,
   ]);
 
@@ -294,8 +290,8 @@ const DataTableEmployees: React.FC<DataTableEmployeesProps> = ({
 
   // Get unique values for filter dropdowns
   const departments = Array.from(
-    new Set(employees.map((emp) => emp.job_title?.title).filter((t): t is string => t != null)),
-  );
+    new Set(employees.map((emp) => emp.department?.name).filter((t): t is string => t != null)),
+  ).sort();
   const jobTitles = Array.from(
     new Set(employees.map((emp) => emp.job_title?.title).filter((t): t is string => t != null)),
   );
@@ -347,7 +343,7 @@ const DataTableEmployees: React.FC<DataTableEmployeesProps> = ({
       key: "department",
       header: "Department",
       cell: (employee) => (
-        <span className="text-sm text-gray-700">{employee.job_title?.title ?? "—"} (Dept. {employee.department_id ?? "—"})</span>
+        <span className="text-sm text-gray-700">{employee.department?.name ?? "—"}</span>
       ),
     },
     {
@@ -368,66 +364,41 @@ const DataTableEmployees: React.FC<DataTableEmployeesProps> = ({
       key: "actions",
       header: "Actions",
       cell: (employee) => (
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-8 w-8 p-0"
-            title="View employee"
-            onClick={() => openDrawer("view", String(employee.id))}
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-8 w-8 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-            title="Edit employee"
-            onClick={() => openDrawer("edit", String(employee.id))}
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              viewBox="0 0 24 24"
-            >
-              <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-              <path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" />
-            </svg>
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => handleDeleteClick(employee)}
-            className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              viewBox="0 0 24 24"
-            >
-              <path d="M3 6h18" />
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-              <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-              <path d="m10 11 6 6" />
-              <path d="m16 11-6 6" />
-            </svg>
-          </Button>
-        </div>
+        <RowActions
+          actions={[
+            {
+              key: "view",
+              label: "View",
+              icon: Eye,
+              onClick: () => openDrawer("view", String(employee.id)),
+            },
+            {
+              key: "edit",
+              label: "Edit",
+              icon: Pencil,
+              onClick: () => openDrawer("edit", String(employee.id)),
+            },
+            {
+              key: "delete",
+              label: "Delete",
+              icon: Trash2,
+              variant: "destructive",
+              separatorBefore: true,
+              onClick: () => handleDeleteClick(employee),
+            },
+          ]}
+        />
       ),
     },
   ];
 
-  const paginatedEmployees = employees.slice((page - 1) * limit, page * limit);
+  const visibleEmployees = employees.filter(
+    (emp) =>
+      (!selectedDepartment || emp.department?.name === selectedDepartment) &&
+      (!selectedJobTitle || emp.job_title?.title === selectedJobTitle) &&
+      (!selectedStatus || emp.status === selectedStatus),
+  );
+  const paginatedEmployees = visibleEmployees.slice((page - 1) * limit, page * limit);
 
   return (
     <>
@@ -535,11 +506,12 @@ const DataTableEmployees: React.FC<DataTableEmployeesProps> = ({
             pagination={{
               page,
               limit,
-              totalItems,
-              totalPages,
+              totalItems: visibleEmployees.length,
+              totalPages: Math.max(1, Math.ceil(visibleEmployees.length / limit)),
             }}
             onPageChange={handlePageChange}
             onLimitChange={handleLimitChange}
+            onRowClick={(employee) => openDrawer("view", String(employee.id))}
             loading={loading}
             error={error}
             emptyMessage={
@@ -602,10 +574,10 @@ const DataTableEmployees: React.FC<DataTableEmployeesProps> = ({
             email: urlEmployee.workemail || "",
             p_email: urlEmployee.personal_email || "",
             workemail: urlEmployee.workemail || "",
-            personalemail: urlEmployee.personal_email || "",
+            personalemail: urlEmployee.personalemail || urlEmployee.personal_email || "",
             phone: urlEmployee.phone || "",
             position: urlEmployee.job_title?.title ?? "",
-            department: "",
+            department: urlEmployee.department?.name ?? "",
             status: urlEmployee.status as DrawerEmployeeStatus,
             salary: parseFloat(urlEmployee.base_salary),
             hire_date: urlEmployee.hire_date,
@@ -613,7 +585,7 @@ const DataTableEmployees: React.FC<DataTableEmployeesProps> = ({
             bank_account_number: urlEmployee.bank_account_number || "",
             work_location: urlEmployee.work_location,
             employment_type: urlEmployee.employment_type,
-            report_to: urlEmployee.reports_to?.toString() ?? "",
+            report_to: reportToName(urlEmployee),
             location: urlEmployee.work_location,
             img: null,
           }}
@@ -630,23 +602,24 @@ const DataTableEmployees: React.FC<DataTableEmployeesProps> = ({
             name: `${urlEmployee.firstname} ${urlEmployee.surname}`,
             email: urlEmployee.workemail || "",
             p_email: urlEmployee.personal_email || "",
-            personal_email: urlEmployee.personal_email || "",
+            personal_email: urlEmployee.personalemail || urlEmployee.personal_email || "",
             phone: urlEmployee.phone || "",
             position: urlEmployee.job_title?.title ?? "",
-            department: "",
+            department: urlEmployee.department?.name ?? "",
             status: urlEmployee.status as DrawerEmployeeStatus,
             salary: parseFloat(urlEmployee.base_salary),
             hire_date: urlEmployee.hire_date,
             bank_account_number: urlEmployee.bank_account_number || "",
             work_location: urlEmployee.work_location,
             employment_type: urlEmployee.employment_type,
-            report_to: urlEmployee.reports_to?.toString() ?? "",
+            reports_to: (urlEmployee.report_to?.id ?? urlEmployee.reports_to)?.toString() ?? "",
+            report_to: reportToName(urlEmployee),
             location: urlEmployee.work_location,
             img: null,
-            department_id: urlEmployee.department_id,
+            department_id: urlEmployee.department?.id ?? urlEmployee.department_id ?? undefined,
             job_title_id: urlEmployee.job_title?.id ?? undefined,
             workemail: urlEmployee.workemail || "",
-            personalemail: urlEmployee.personal_email || "",
+            personalemail: urlEmployee.personalemail || urlEmployee.personal_email || "",
             start_date: urlEmployee.start_date,
           }}
           open={drawerType === "edit"}

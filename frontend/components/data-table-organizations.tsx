@@ -35,6 +35,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 
 interface OrganizationTableProps {
   className?: string;
@@ -324,68 +325,66 @@ const OrganizationTable: React.FC<OrganizationTableProps> = ({ className }) => {
         </div>
       ),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (org) => (
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => openDrawer("view", org.id)}
-            className="flex items-center gap-1 px-2 py-1 text-blue-600 hover:text-blue-900 hover:bg-blue-50 rounded transition-colors"
-            title="View details"
-          >
-            <Eye className="w-3 h-3" />
-          </button>
-          <button
-            onClick={() => openDrawer("edit", org.id)}
-            className="flex items-center gap-1 px-2 py-1 text-purple-600 hover:text-purple-900 hover:bg-purple-50 rounded transition-colors"
-            title="Edit organization"
-          >
-            <Edit className="w-3 h-3" />
-          </button>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <button
-                className="flex items-center gap-1 px-2 py-1 text-red-600 hover:text-red-900 hover:bg-red-50 rounded transition-colors"
-                title="Delete organization"
-              >
-                <Trash2 className="w-3 h-3" />
-              </button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>
-                  Delete Organization
-                </AlertDialogTitle>
-                <AlertDialogDescription>
-                  Are you sure you want to delete{" "}
-                  <strong>{org.name}</strong>? This action
-                  cannot be undone and will permanently remove
-                  all associated data including employees,
-                  payroll records, and organizational settings.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={() => handleDelete(org.id)}
-                  className="bg-red-600 hover:bg-red-700"
-                >
-                  {deleteConfirm.isDeleting &&
-                  deleteConfirm.organizationId === org.id
-                    ? "Deleting..."
-                    : "Delete"}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </div>
+        <RowActions
+          layout="menu"
+          actions={[
+            { key: "view", label: "View details", icon: Eye, onClick: () => openDrawer("view", org.id) },
+            { key: "edit", label: "Edit organization", icon: Edit, onClick: () => openDrawer("edit", org.id) },
+            {
+              key: "delete",
+              label: "Delete organization",
+              icon: Trash2,
+              variant: "destructive",
+              separatorBefore: true,
+              onClick: () =>
+                setDeleteConfirm({ isOpen: true, organizationId: org.id, organizationName: org.name, isDeleting: false }),
+            },
+          ]}
+        />
       ),
     },
   ];
 
   return (
     <>
+      <AlertDialog
+        open={deleteConfirm.isOpen}
+        onOpenChange={(open) => {
+          if (!open && !deleteConfirm.isDeleting) setDeleteConfirm({ isOpen: false });
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Organization</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete <strong>{deleteConfirm.organizationName}</strong>? This
+              action cannot be undone and will permanently remove all associated data including
+              employees, payroll records, and organizational settings.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteConfirm.isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteConfirm.isDeleting}
+              onClick={async (e) => {
+                e.preventDefault();
+                if (!deleteConfirm.organizationId) return;
+                setDeleteConfirm((d) => ({ ...d, isDeleting: true }));
+                await handleDelete(deleteConfirm.organizationId);
+                setDeleteConfirm({ isOpen: false });
+              }}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {deleteConfirm.isDeleting ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <div className={`w-full mx-auto p-4 bg-white ${className}`}>
         <div className="rounded-lg shadow-sm border p-4">
           {/* Header */}
@@ -485,6 +484,7 @@ const OrganizationTable: React.FC<OrganizationTableProps> = ({ className }) => {
           <DataTable
             data={organizations}
             columns={columns}
+            onRowClick={(org) => openDrawer("view", org.id)}
             pagination={{
               page: filters.page || 1,
               limit: filters.limit || 10,

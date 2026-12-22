@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { toast } from "sonner";
 import { formatCurrency } from "@/utils/currency";
 import {
@@ -379,7 +380,7 @@ export default function OvertimeApprovalsPage() {
           <span className="text-xs text-gray-400">—</span>
         ),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (item) => {
@@ -391,33 +392,22 @@ export default function OvertimeApprovalsPage() {
             return <span className="text-xs text-gray-500">Awaiting admin</span>;
           }
           return (
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => openApproveDialog(item)}
-                className="p-1.5 rounded-md text-gray-500 hover:text-green-600 hover:bg-green-50 transition-colors"
-                title="Approve"
-              >
-                <Check className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => openRejectDialog(item)}
-                className="p-1.5 rounded-md text-gray-500 hover:text-red-600 hover:bg-red-50 transition-colors"
-                title="Reject"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+            <RowActions
+              layout="icons"
+              actions={[
+                { key: "approve", label: "Approve", icon: Check, onClick: () => openApproveDialog(item) },
+                { key: "reject", label: "Reject", icon: X, variant: "destructive", onClick: () => openRejectDialog(item) },
+              ]}
+            />
           );
         }
 
         if (needsResolution(item)) {
           return (
-            <button
-              onClick={() => openResolveDialog(item)}
-              className="flex items-center gap-1 px-2 py-1 border border-amber-600 text-amber-600 rounded-md text-xs hover:bg-amber-50"
-            >
-              <ArrowRightCircle className="w-3.5 h-3.5" /> Resolve
-            </button>
+            <RowActions
+              layout="icons"
+              actions={[{ key: "resolve", label: "Resolve", icon: ArrowRightCircle, onClick: () => openResolveDialog(item) }]}
+            />
           );
         }
 

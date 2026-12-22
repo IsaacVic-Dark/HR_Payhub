@@ -7,6 +7,7 @@ import { payslipAPI, PayslipType, PayslipFilters } from "@/services/api/payslip"
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { useAuth } from "@/lib/AuthContext";
 import { generatePayslipPDF } from "@/app/(dashboard)/mypayslips/utils/payslip-pdf-generator";
 
@@ -209,24 +210,18 @@ const EmployeePayslipTable: React.FC = () => {
       header: "Status",
       cell: (payslip: PayslipType) => getStatusBadge(payslip.status),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (payslip: PayslipType) => {
         const isDownloading = downloadingId === payslip.payslip_id;
         return (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => handleDownload(payslip)}
-            disabled={isDownloading}
-            className="flex items-center gap-1.5 text-blue-600 border-blue-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 transition-colors"
-          >
-            <Download
-              className={`h-3.5 w-3.5 ${isDownloading ? "animate-bounce" : ""}`}
-            />
-            {isDownloading ? "Preparing..." : "Download PDF"}
-          </Button>
+          <RowActions
+            layout="icons"
+            actions={[
+              { key: "download", label: isDownloading ? "Preparing..." : "Download PDF", icon: Download, disabled: isDownloading, onClick: () => handleDownload(payslip) },
+            ]}
+          />
         );
       },
     },

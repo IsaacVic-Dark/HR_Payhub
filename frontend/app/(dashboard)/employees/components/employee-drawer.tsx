@@ -7,11 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CheckCheck, X, Mail, Briefcase, Banknote, User } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import {
   Drawer,
   DrawerClose,
   DrawerContent,
   DrawerDescription,
+  DrawerExpandButton,
   DrawerFooter,
   DrawerHeader,
   DrawerTitle,
@@ -336,6 +338,11 @@ export function EmployeeDrawerAdd({
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.workemail)) {
       newErrors.workemail = "Invalid email format";
     }
+    if (!formData.personalemail.trim()) {
+      newErrors.personalemail = "Personal email is required";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.personalemail)) {
+      newErrors.personalemail = "Invalid email format";
+    }
     if (!formData.phone.trim()) {
       newErrors.phone = "Phone number is required";
     }
@@ -379,12 +386,12 @@ export function EmployeeDrawerAdd({
     try {
       // Build payload with proper types - no null values
       const payload: {
-        first_name: string;
-        middle_name?: string;
+        firstname: string;
+        middlename?: string;
         surname: string;
         email: string;
         employee_number: string;
-        personalemail?: string;
+        personalemail: string;
         workemail?: string;
         phone: string;
         hire_date: string;
@@ -402,9 +409,11 @@ export function EmployeeDrawerAdd({
         username: string;
         user_id: number;
       } = {
-        first_name: formData.firstname,
-        surname: formData.surname,
+        firstname: formData.firstname.trim(),
+        surname: formData.surname.trim(),
         workemail: formData.workemail,
+        // personalemail is NOT NULL + UNIQUE in the employees table.
+        personalemail: formData.personalemail.trim(),
         email: formData.workemail,
         employee_number: formData.employee_number,
         phone: formData.phone,
@@ -425,11 +434,7 @@ export function EmployeeDrawerAdd({
 
       // Only add optional fields if they have values
       if (formData.middle_name && formData.middle_name.trim()) {
-        payload.middle_name = formData.middle_name;
-      }
-
-      if (formData.personalemail && formData.personalemail.trim()) {
-        payload.personalemail = formData.personalemail;
+        payload.middlename = formData.middle_name.trim();
       }
 
       if (
@@ -525,7 +530,7 @@ export function EmployeeDrawerAdd({
         direction={isMobile ? "bottom" : "right"}
       >
         <DrawerContent data-vaul-no-drag className="select-text h-full min-w-xl ml-auto bg-white">
-          <DrawerHeader className="select-text border-b">
+          <DrawerHeader hideExpand className="select-text border-b">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-3">
                 <div className="h-12 w-12 bg-blue-100 rounded-full flex items-center justify-center">
@@ -650,15 +655,15 @@ export function EmployeeDrawerAdd({
                       onChange={(e) =>
                         handleInputChange("workemail", e.target.value)
                       }
-                      className={errors.email ? "border-red-500" : ""}
+                      className={errors.workemail ? "border-red-500" : ""}
                     />
-                    {errors.email && (
-                      <p className="text-xs text-red-500">{errors.email}</p>
+                    {errors.workemail && (
+                      <p className="text-xs text-red-500">{errors.workemail}</p>
                     )}
                   </div>
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-gray-700">
-                      Personal Email (Optional)
+                      Personal Email <span className="text-red-500">*</span>
                     </label>
                     <Input
                       type="email"
@@ -667,7 +672,13 @@ export function EmployeeDrawerAdd({
                       onChange={(e) =>
                         handleInputChange("personalemail", e.target.value)
                       }
+                      className={errors.personalemail ? "border-red-500" : ""}
                     />
+                    {errors.personalemail && (
+                      <p className="text-xs text-red-500">
+                        {errors.personalemail}
+                      </p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-gray-700">
@@ -690,12 +701,10 @@ export function EmployeeDrawerAdd({
                     <label className="text-sm font-medium text-gray-700">
                       Hire Date <span className="text-red-500">*</span>
                     </label>
-                    <Input
-                      type="date"
+                    <DateField
                       value={formData.hire_date}
-                      onChange={(e) =>
-                        handleInputChange("hire_date", e.target.value)
-                      }
+                      onChange={(v) => handleInputChange("hire_date", v)}
+                      placeholder="Select hire date"
                       className={errors.hire_date ? "border-red-500" : ""}
                     />
                     {errors.hire_date && (
@@ -870,12 +879,10 @@ export function EmployeeDrawerAdd({
                     <label className="text-sm font-medium text-gray-700">
                       Start Date <span className="text-red-500">*</span>
                     </label>
-                    <Input
-                      type="date"
+                    <DateField
                       value={formData.start_date}
-                      onChange={(e) =>
-                        handleInputChange("start_date", e.target.value)
-                      }
+                      onChange={(v) => handleInputChange("start_date", v)}
+                      placeholder="Select start date"
                       className={errors.start_date ? "border-red-500" : ""}
                     />
                     {errors.start_date && (
@@ -1031,7 +1038,7 @@ export function EmployeeDrawer({
         direction={isMobile ? "bottom" : "right"}
       >
         <DrawerContent className="select-text h-full min-w-xl ml-auto bg-white">
-          <DrawerHeader className="select-text border-b">
+          <DrawerHeader hideExpand className="select-text border-b">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-3">
                 <div className="h-12 w-12 bg-blue-100 rounded-full flex items-center justify-center">
@@ -1044,11 +1051,14 @@ export function EmployeeDrawer({
                   <DrawerDescription>{employee.name}</DrawerDescription>
                 </div>
               </div>
-              <DrawerClose asChild>
-                <Button variant="ghost" size="icon">
-                  <X className="h-4 w-4" />
-                </Button>
-              </DrawerClose>
+              <div className="flex items-center gap-1">
+                <DrawerExpandButton />
+                <DrawerClose asChild>
+                  <Button variant="ghost" size="icon">
+                    <X className="h-4 w-4" />
+                  </Button>
+                </DrawerClose>
+              </div>
             </div>
           </DrawerHeader>
 
@@ -1326,7 +1336,7 @@ export function EmployeeDrawerEdit({
       // Build payload with only changed fields
       const payload: {
         firstname?: string;
-        middle_name?: string;
+        middlename?: string;
         surname?: string;
         email?: string;
         employee_number: string;
@@ -1356,7 +1366,7 @@ export function EmployeeDrawerEdit({
 
       // Handle middle_name - only include if it has a value, otherwise omit it
       if (formData.middle_name && formData.middle_name.trim()) {
-        payload.middle_name = formData.middle_name;
+        payload.middlename = formData.middle_name;
       }
 
       if (formData.surname !== originalSurname)
@@ -1474,7 +1484,7 @@ export function EmployeeDrawerEdit({
         direction={isMobile ? "bottom" : "right"}
       >
         <DrawerContent className="select-text h-full min-w-xl ml-auto bg-white">
-          <DrawerHeader className="border-b">
+          <DrawerHeader hideExpand className="border-b">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-3">
                 <div className="h-12 w-12 bg-blue-100 rounded-full flex items-center justify-center">
@@ -1624,24 +1634,20 @@ export function EmployeeDrawerEdit({
                     <label className="text-sm font-medium text-gray-700">
                       Hire Date
                     </label>
-                    <Input
-                      type="date"
+                    <DateField
                       value={formData.hire_date}
-                      onChange={(e) =>
-                        handleInputChange("hire_date", e.target.value)
-                      }
+                      onChange={(v) => handleInputChange("hire_date", v)}
+                      placeholder="Select hire date"
                     />
                   </div>
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-gray-700">
                       Start Date
                     </label>
-                    <Input
-                      type="date"
+                    <DateField
                       value={formData.start_date}
-                      onChange={(e) =>
-                        handleInputChange("start_date", e.target.value)
-                      }
+                      onChange={(v) => handleInputChange("start_date", v)}
+                      placeholder="Select start date"
                     />
                   </div>
                 </div>

@@ -10,6 +10,7 @@ import {
 import { payrunAPI, PayrunType } from "@/services/api/payrun";
 import { useAuth } from "@/lib/AuthContext";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { ArrowLeft, Eye, Filter, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -359,17 +360,14 @@ function PageContent() {
         </span>
       ),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (detail) => (
-        <button
-          onClick={() => handleViewDetail(detail)}
-          className="p-1.5 rounded-md text-gray-500 hover:text-blue-600 hover:bg-blue-50 transition-colors"
-          title="View detail"
-        >
-          <Eye className="h-4 w-4" />
-        </button>
+        <RowActions
+          layout="icons"
+          actions={[{ key: "view", label: "View detail", icon: Eye, onClick: () => handleViewDetail(detail) }]}
+        />
       ),
     },
   ];
@@ -495,6 +493,7 @@ function PageContent() {
                 <DataTable
                   data={payrunDetails}
                   columns={columns}
+            onRowClick={(detail) => handleViewDetail(detail)}
                   pagination={{
                     page,
                     limit: perPage,

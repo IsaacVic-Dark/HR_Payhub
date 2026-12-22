@@ -27,7 +27,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { MoreHorizontal, Pencil, Ban, RotateCcw } from "lucide-react";
+import { MoreVertical, Pencil, Ban, RotateCcw } from "lucide-react";
 import { subscriptionPlanAPI, type SubscriptionPlan } from "@/services/api/subscription-plan";
 
 type DataTablePlansProps = {
@@ -116,7 +116,7 @@ export function DataTablePlans({ plans, onEdit, onChanged }: DataTablePlansProps
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="ghost" size="icon">
-                        <MoreHorizontal className="h-4 w-4" />
+                        <MoreVertical className="h-4 w-4" />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">

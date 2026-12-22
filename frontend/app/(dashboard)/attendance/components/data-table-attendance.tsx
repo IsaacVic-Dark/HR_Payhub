@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { useAuth } from "@/lib/AuthContext";
 import {
   AttendanceDay,
@@ -267,30 +268,17 @@ const AttendanceTable: React.FC<AttendanceTableProps> = ({
       header: "Status",
       cell: (record) => <StatusBadge status={record.status} />,
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (record) => (
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-8 w-8 p-0"
-            onClick={() => {
-              urlDrawer.show(record);
-            }}
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-8 w-8 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-            onClick={() => handleEditClick(record)}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-        </div>
+        <RowActions
+          layout="icons"
+          actions={[
+            { key: "view", label: "View details", icon: Eye, onClick: () => urlDrawer.show(record) },
+            { key: "edit", label: "Edit", icon: Pencil, onClick: () => handleEditClick(record) },
+          ]}
+        />
       ),
     },
   ];
@@ -456,6 +444,7 @@ const AttendanceTable: React.FC<AttendanceTableProps> = ({
           <DataTable
             data={paginated}
             columns={columns}
+            onRowClick={(record) => urlDrawer.show(record)}
             pagination={{ page, limit, totalItems, totalPages }}
             onPageChange={handlePageChange}
             onLimitChange={handleLimitChange}

@@ -42,6 +42,7 @@ import {
 import { EmployeeAllowanceViewDrawer } from "./employee-allowance-view-drawer";
 import { toast } from "sonner";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { useAuth } from "@/lib/AuthContext";
 import { employeeAPI } from "@/services/api/employee";
 
@@ -444,113 +445,24 @@ const DataTableEmployeeAllowances: React.FC = () => {
       header: "Status",
       cell: (r) => getStatusBadge(r.status),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (r) => (
-        <div className="flex items-center gap-1">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => openView(r)}
-            className="h-8 w-8 p-0"
-            title="View"
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-
-          {r.status === "DRAFT" && (
-            <>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => openAction(r, "submit")}
-                className="h-8 w-8 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                title="Submit for Approval"
-              >
-                <Send className="h-4 w-4" />
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => handleDelete(r)}
-                className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-                title="Delete"
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </>
-          )}
-
-          {r.status === "PENDING_APPROVAL" && (
-            <>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => openAction(r, "approve")}
-                className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-                title="Approve"
-              >
-                <Check className="h-4 w-4" />
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => openAction(r, "reject")}
-                className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-                title="Reject"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </>
-          )}
-
-          {r.status === "APPROVED" && (
-            <>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => handleAttach(r)}
-                disabled={attachingId === r.id}
-                className="h-8 w-8 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                title="Attach to current draft payrun"
-              >
-                <CalendarPlus className="h-4 w-4" />
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => handleDetach(r)}
-                disabled={detachingId === r.id}
-                className="h-8 w-8 p-0 text-gray-600 hover:text-gray-700 hover:bg-gray-50"
-                title="Detach from current draft payrun"
-              >
-                <CalendarMinus className="h-4 w-4" />
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => openAction(r, "suspend")}
-                className="h-8 w-8 p-0 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
-                title="Suspend"
-              >
-                <PauseCircle className="h-4 w-4" />
-              </Button>
-            </>
-          )}
-
-          {["DRAFT", "PENDING_APPROVAL", "APPROVED", "SUSPENDED"].includes(r.status) && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => openAction(r, "cancel")}
-              className="h-8 w-8 p-0 text-gray-600 hover:text-gray-700 hover:bg-gray-50"
-              title="Cancel"
-            >
-              <Ban className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
+        <RowActions
+          layout="menu"
+          actions={[
+            { key: "view", label: "View", icon: Eye, onClick: () => openView(r) },
+            { key: "submit", label: "Submit for approval", icon: Send, hidden: r.status !== "DRAFT", onClick: () => openAction(r, "submit") },
+            { key: "approve", label: "Approve", icon: Check, hidden: r.status !== "PENDING_APPROVAL", onClick: () => openAction(r, "approve") },
+            { key: "attach", label: "Attach to current draft payrun", icon: CalendarPlus, hidden: r.status !== "APPROVED", disabled: attachingId === r.id, onClick: () => handleAttach(r) },
+            { key: "detach", label: "Detach from current draft payrun", icon: CalendarMinus, hidden: r.status !== "APPROVED", disabled: detachingId === r.id, onClick: () => handleDetach(r) },
+            { key: "suspend", label: "Suspend", icon: PauseCircle, hidden: r.status !== "APPROVED", onClick: () => openAction(r, "suspend") },
+            { key: "reject", label: "Reject", icon: X, variant: "destructive", separatorBefore: true, hidden: r.status !== "PENDING_APPROVAL", onClick: () => openAction(r, "reject") },
+            { key: "cancel", label: "Cancel", icon: Ban, variant: "destructive", hidden: !["DRAFT", "PENDING_APPROVAL", "APPROVED", "SUSPENDED"].includes(r.status), onClick: () => openAction(r, "cancel") },
+            { key: "delete", label: "Delete", icon: Trash2, variant: "destructive", hidden: r.status !== "DRAFT", onClick: () => handleDelete(r) },
+          ]}
+        />
       ),
     },
   ];
@@ -624,6 +536,7 @@ const DataTableEmployeeAllowances: React.FC = () => {
           <DataTable
             data={rows}
             columns={columns}
+            onRowClick={(r) => openView(r)}
             pagination={{
               page: filters.page || 1,
               limit: filters.per_page || 10,

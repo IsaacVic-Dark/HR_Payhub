@@ -7,11 +7,13 @@ import {
   Eye,
   Trash2,
 } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { payrunAPI, PayrunType, PayrunFilters } from "@/services/api/payrun";
 import { Button } from "@/components/ui/button";
 import { PayrunViewDrawer } from "@/app/(dashboard)/payrun/components/payrun-view-drawer";
 import { toast } from "sonner";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { useAuth } from "@/lib/AuthContext";
 import { useRouter } from "next/navigation";
 import { formatCurrency } from "@/utils/currency";
@@ -280,39 +282,18 @@ const PayrunTable: React.FC = () => {
       header: "Employees",
       cell: (payrun) => payrun.employee_count,
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (payrun) => (
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => handleViewClick(payrun)}
-            className="h-8 w-8 p-0"
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => handleViewDetails(payrun)}
-            className="h-8 px-3 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-          >
-            View Details
-          </Button>
-          {payrun.status === "draft" && !payrun.deleted_at && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => handleDeleteClick(payrun)}
-              disabled={deleteLoading}
-              className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
+        <RowActions
+          layout="menu"
+          actions={[
+            { key: "view", label: "Quick view", icon: Eye, onClick: () => handleViewClick(payrun) },
+            { key: "details", label: "View details page", icon: ExternalLink, onClick: () => handleViewDetails(payrun) },
+            { key: "delete", label: "Delete", icon: Trash2, variant: "destructive", separatorBefore: true, hidden: !(payrun.status === "draft" && !payrun.deleted_at), disabled: deleteLoading, onClick: () => handleDeleteClick(payrun) },
+          ]}
+        />
       ),
     },
   ];
@@ -393,6 +374,7 @@ const PayrunTable: React.FC = () => {
           <DataTable
             data={payruns}
             columns={columns}
+            onRowClick={(payrun) => handleViewClick(payrun)}
             pagination={{
               page: filters.page || 1,
               limit: filters.per_page || 10,

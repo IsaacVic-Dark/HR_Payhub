@@ -23,6 +23,7 @@ import { LoanActionDialog } from "@/app/(dashboard)/loans/components/loan-action
 import { LoanViewDrawer } from "@/app/(dashboard)/loans/components/loan-view-drawer";
 import { toast } from "sonner";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions, actionIconFor, isDestructiveAction } from "@/components/row-actions";
 import { employeeAPI } from "@/services/api/employee";
 import { useAuth } from "@/lib/AuthContext";
 import { cn } from "@/lib/utils";
@@ -439,38 +440,25 @@ const LoanTable: React.FC = () => {
       cell: (loan) =>
         new Date(loan.start_date).toLocaleDateString("en-KE", { month: "short", day: "numeric", year: "numeric" }),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (loan) => {
         const available = getAvailableActions(loan, userType);
         return (
-          <div className="flex items-center gap-1 flex-wrap">
-            {/* View is always shown */}
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => { urlDrawer.show(loan); }}
-              className="h-7 w-7 p-0 text-gray-500 hover:text-gray-700"
-              title="View details"
-            >
-              <Eye className="h-3.5 w-3.5" />
-            </Button>
-
-            {/* Workflow action buttons */}
-            {available.map((action) => (
-              <Button
-                key={action}
-                size="sm"
-                variant="outline"
-                onClick={() => openAction(loan, action)}
-                className={actionButtonClass(action)}
-                title={ACTION_LABELS[action]}
-              >
-                {action === "delete" ? <Trash2 className="h-3 w-3" /> : ACTION_LABELS[action]}
-              </Button>
-            ))}
-          </div>
+          <RowActions
+            layout="menu"
+            actions={[
+              { key: "view", label: "View details", icon: Eye, onClick: () => urlDrawer.show(loan) },
+              ...available.map((action) => ({
+                key: action,
+                label: ACTION_LABELS[action],
+                icon: actionIconFor(action),
+                variant: isDestructiveAction(action) ? ("destructive" as const) : ("default" as const),
+                onClick: () => openAction(loan, action),
+              })),
+            ]}
+          />
         );
       },
     },
@@ -592,6 +580,7 @@ const LoanTable: React.FC = () => {
           <DataTable
             data={loans}
             columns={columns}
+            onRowClick={(loan) => urlDrawer.show(loan)}
             pagination={{ page: filters.page ?? 1, limit: filters.per_page ?? 10, totalItems, totalPages }}
             onPageChange={handlePageChange}
             onLimitChange={handleLimitChange}

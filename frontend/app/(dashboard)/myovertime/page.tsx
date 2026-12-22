@@ -5,6 +5,7 @@ import { Plus, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { SectionCards, type CardDetail } from "@/components/section-cards";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -194,17 +195,15 @@ export default function MyOvertimePage() {
         </div>
       ),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (item) =>
         item.source === "manual" && item.status === "pending" ? (
-          <button
-            onClick={() => setWithdrawTarget(item)}
-            className="flex items-center gap-1 px-2 py-1 border border-gray-300 text-gray-700 rounded-md text-xs hover:bg-gray-50"
-          >
-            <Undo2 className="w-3.5 h-3.5" /> Withdraw
-          </button>
+          <RowActions
+            layout="icons"
+            actions={[{ key: "withdraw", label: "Withdraw request", icon: Undo2, onClick: () => setWithdrawTarget(item) }]}
+          />
         ) : (
           <span className="text-xs text-gray-400">—</span>
         ),

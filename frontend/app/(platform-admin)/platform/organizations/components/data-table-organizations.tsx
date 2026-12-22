@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { OrganizationViewDrawer } from "@/app/(platform-admin)/platform/organizations/components/organization-view-drawer";
 
 const OrganizationsTable: React.FC = () => {
@@ -145,18 +146,14 @@ const OrganizationsTable: React.FC = () => {
         year: "numeric", month: "short", day: "numeric",
       }),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (org) => (
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => handleViewClick(org)}
-          className="h-8 w-8 p-0"
-        >
-          <Eye className="h-4 w-4" />
-        </Button>
+        <RowActions
+          layout="icons"
+          actions={[{ key: "view", label: "View details", icon: Eye, onClick: () => handleViewClick(org) }]}
+        />
       ),
     },
   ];
@@ -190,6 +187,7 @@ const OrganizationsTable: React.FC = () => {
           <DataTable
             data={organizations}
             columns={columns}
+            onRowClick={(org) => handleViewClick(org)}
             pagination={{
               page: filters.page || 1,
               limit: filters.limit || 10,

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/AuthContext";
 import { Button } from "@/components/ui/button";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -117,28 +118,19 @@ export default function TemplatesPage() {
       cell: (r) => (r.active_version ? `v${r.active_version}` : <span className="text-muted-foreground">—</span>),
     },
     { key: "updated", header: "Last updated", cell: (r) => formatDate(r.updated_at) },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (r) => (
-        <div className="flex items-center gap-1">
-          <Button size="sm" variant="ghost" className="h-8 w-8 p-0" title={r.status === "archived" ? "View" : "Edit"} onClick={() => router.push(`/templates/${r.id}`)}>
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button size="sm" variant="ghost" className="h-8 w-8 p-0" title="Preview" onClick={() => setPreviewTarget(r)}>
-            <Eye className="h-4 w-4" />
-          </Button>
-          {(r.status !== "active" || r.has_pending_changes) && (
-            <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-green-700 hover:text-green-800 hover:bg-green-50" title={r.status === "archived" ? "Restore & activate" : "Activate"} onClick={() => setActivateTarget(r)}>
-              <Zap className="h-4 w-4" />
-            </Button>
-          )}
-          {r.status === "draft" && (
-            <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50" title="Archive" onClick={() => setArchiveTarget(r)}>
-              <Archive className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
+        <RowActions
+          layout="menu"
+          actions={[
+            { key: "preview", label: "Preview", icon: Eye, onClick: () => setPreviewTarget(r) },
+            { key: "edit", label: r.status === "archived" ? "View" : "Edit", icon: Pencil, onClick: () => router.push(`/templates/${r.id}`) },
+            { key: "activate", label: r.status === "archived" ? "Restore & activate" : "Activate", icon: Zap, hidden: !(r.status !== "active" || r.has_pending_changes), onClick: () => setActivateTarget(r) },
+            { key: "archive", label: "Archive", icon: Archive, variant: "destructive", separatorBefore: true, hidden: r.status !== "draft", onClick: () => setArchiveTarget(r) },
+          ]}
+        />
       ),
     },
   ];
@@ -176,6 +168,7 @@ export default function TemplatesPage() {
                 <DataTable
                   data={templates}
                   columns={columns}
+            onRowClick={(r) => setPreviewTarget(r)}
                   loading={loading}
                   error={error}
                   emptyMessage="No payslip templates yet"

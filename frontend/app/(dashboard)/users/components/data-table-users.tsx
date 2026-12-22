@@ -9,6 +9,7 @@ import { UserActionDialog } from "@/app/(dashboard)/users/components/user-action
 import { UserViewDrawer } from "@/app/(dashboard)/users/components/user-view-drawer";
 import { toast } from "sonner";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import {
   Select,
   SelectContent,
@@ -515,44 +516,25 @@ const UserTable: React.FC = () => {
       header: "Last Login",
       cell: (user) => formatLastLogin(user.last_login),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (user) => (
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => handleViewClick(user)}
-            className="h-8 w-8 p-0"
-            title="View details"
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => handleEditClick(user)}
-            className="h-8 w-8 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-            title="Edit user"
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => handleStatusToggleClick(user)}
-            className={cn(
-              "h-8 w-8 p-0",
-              user.status === "active"
-                ? "text-red-600 hover:text-red-700 hover:bg-red-50"
-                : "text-green-600 hover:text-green-700 hover:bg-green-50"
-            )}
-            title={user.status === "active" ? "Deactivate user" : "Activate user"}
-          >
-            <Power className="h-4 w-4" />
-          </Button>
-        </div>
+        <RowActions
+          layout="menu"
+          actions={[
+            { key: "view", label: "View details", icon: Eye, onClick: () => handleViewClick(user) },
+            { key: "edit", label: "Edit user", icon: Pencil, onClick: () => handleEditClick(user) },
+            {
+              key: "toggle",
+              label: user.status === "active" ? "Deactivate user" : "Activate user",
+              icon: Power,
+              variant: user.status === "active" ? "destructive" : "default",
+              separatorBefore: true,
+              onClick: () => handleStatusToggleClick(user),
+            },
+          ]}
+        />
       ),
     },
   ];
@@ -640,6 +622,7 @@ const UserTable: React.FC = () => {
           <DataTable
             data={paginatedUsers}
             columns={columns}
+            onRowClick={(user) => handleViewClick(user)}
             pagination={{
               page,
               limit,

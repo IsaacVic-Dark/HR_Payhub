@@ -7,6 +7,7 @@ import { p9API, P9FormType } from "@/services/api/p9";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { useAuth } from "@/lib/AuthContext";
 import { generateP9PDF } from "@/app/(dashboard)/myp9/utils/p9-pdf-generator";
 
@@ -160,22 +161,18 @@ const P9Table: React.FC = () => {
         </span>
       ),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (row) => {
         const isDownloading = downloadingId === row.id;
         return (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => handleDownload(row)}
-            disabled={isDownloading}
-            className="flex items-center gap-1.5 text-blue-600 border-blue-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 transition-colors"
-          >
-            <Download className={`h-3.5 w-3.5 ${isDownloading ? "animate-bounce" : ""}`} />
-            {isDownloading ? "Preparing..." : "Download PDF"}
-          </Button>
+          <RowActions
+            layout="icons"
+            actions={[
+              { key: "download", label: isDownloading ? "Preparing..." : "Download PDF", icon: Download, disabled: isDownloading, onClick: () => handleDownload(row) },
+            ]}
+          />
         );
       },
     },

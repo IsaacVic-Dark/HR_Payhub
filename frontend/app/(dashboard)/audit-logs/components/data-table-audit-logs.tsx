@@ -5,6 +5,7 @@ import { Eye, Filter, RefreshCw, Search, X } from "lucide-react";
 import { format } from "date-fns";
 import { type DateRange } from "react-day-picker";
 import { DataTable, type ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
@@ -231,20 +232,18 @@ const AuditLogTable: React.FC = () => {
         );
       },
     },
-    {
+        {
       key: "actions",
       header: "",
       className: "text-right",
       cell: (log) => (
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => urlDrawer.show(log)}
-          className="h-8 w-8 p-0"
-          aria-label={`View audit log ${log.id}`}
-        >
-          <Eye className="h-4 w-4" />
-        </Button>
+        <RowActions
+          layout="icons"
+          className="justify-end"
+          actions={[
+            { key: "view", label: "View details", icon: Eye, onClick: () => urlDrawer.show(log) },
+          ]}
+        />
       ),
     },
   ];
@@ -416,6 +415,7 @@ const AuditLogTable: React.FC = () => {
           <DataTable
             data={logs}
             columns={columns}
+            onRowClick={(log) => urlDrawer.show(log)}
             pagination={{
               page,
               limit: perPage,

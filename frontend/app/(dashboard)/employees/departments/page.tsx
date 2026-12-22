@@ -11,10 +11,12 @@ import {
   DepartmentFilters,
 } from "@/services/api/department";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { DepartmentViewDrawer } from "@/app/(dashboard)/employees/departments/components/department-view-drawer";
 import { DepartmentFormDialog } from "@/app/(dashboard)/employees/departments/components/department-form-dialog";
 import { Button } from "@/components/ui/button";
 import { Eye, Pencil, Trash2, Filter, Plus } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 
 export default function DepartmentsPage() {
@@ -206,54 +208,19 @@ export default function DepartmentsPage() {
       header: "Status",
       cell: (dept) => getStatusBadge(dept.is_active),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (dept) => (
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => handleViewClick(dept)}
-            className="h-8 w-8 p-0"
-            title="Quick view"
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => handleViewDetails(dept)}
-            className="h-8 px-3 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-          >
-            View Details
-          </Button>
-          {canWrite && (
-            <>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => handleEditClick(dept)}
-                className="h-8 w-8 p-0 text-gray-600 hover:text-gray-700"
-                title="Edit"
-              >
-                <Pencil className="h-4 w-4" />
-              </Button>
-              {dept.is_active === 1 && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => handleDeactivate(dept)}
-                  disabled={deleteLoading}
-                  className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-                  title="Deactivate"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              )}
-            </>
-          )}
-        </div>
+        <RowActions
+          layout="menu"
+          actions={[
+            { key: "view", label: "Quick view", icon: Eye, onClick: () => handleViewClick(dept) },
+            { key: "details", label: "View details page", icon: ExternalLink, onClick: () => handleViewDetails(dept) },
+            { key: "edit", label: "Edit", icon: Pencil, hidden: !canWrite, onClick: () => handleEditClick(dept) },
+            { key: "deactivate", label: "Deactivate", icon: Trash2, variant: "destructive", separatorBefore: true, hidden: !(canWrite && dept.is_active === 1), disabled: deleteLoading, onClick: () => handleDeactivate(dept) },
+          ]}
+        />
       ),
     },
   ];
@@ -343,6 +310,7 @@ export default function DepartmentsPage() {
                 <DataTable
                   data={departments}
                   columns={columns}
+            onRowClick={(dept) => handleViewClick(dept)}
                   pagination={{
                     page: filters.page || 1,
                     limit: filters.per_page || 10,

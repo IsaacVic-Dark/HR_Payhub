@@ -19,6 +19,7 @@ import { AdvanceActionDialog } from "@/app/(dashboard)/advances/components/advan
 import { AdvanceViewDrawer } from "@/app/(dashboard)/advances/components/advance-view-drawer";
 import { toast } from "sonner";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { useAuth } from "@/lib/AuthContext";
 import { cn } from "@/lib/utils";
 
@@ -189,69 +190,22 @@ const MyAdvancesTable: React.FC<MyAdvancesTableProps> = ({
       header: "Requested",
       cell: (a) => formatDate(a.request_date),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (a) => {
         // Self-service page → always evaluate as an employee.
         const available = getAvailableActions(a, "employee");
         return (
-          <div className="flex items-center gap-1 flex-wrap">
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                urlDrawer.show(a);
-              }}
-              className="h-7 w-7 p-0 text-gray-500 hover:text-gray-700"
-              title="View details"
-            >
-              <Eye className="h-3.5 w-3.5" />
-            </Button>
-
-            {available.includes("edit") && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => onEdit(a)}
-                className="h-7 px-2 text-xs"
-                title="Edit draft"
-              >
-                <Pencil className="h-3 w-3 mr-1" />
-                Edit
-              </Button>
-            )}
-
-            {available.includes("submit") && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={submittingId === a.advance_id}
-                onClick={() => handleSubmitDraft(a)}
-                className="h-7 px-2 text-xs bg-green-50 text-green-700 border border-green-200 hover:bg-green-100"
-                title="Submit for review"
-              >
-                <Send className="h-3 w-3 mr-1" />
-                {submittingId === a.advance_id ? "Submitting…" : "Submit"}
-              </Button>
-            )}
-
-            {available.includes("cancel") && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setCancelAdvance(a);
-                  setCancelOpen(true);
-                }}
-                className="h-7 px-2 text-xs bg-gray-50 text-gray-700 border border-gray-200 hover:bg-gray-100"
-                title="Cancel request"
-              >
-                <X className="h-3 w-3 mr-1" />
-                Cancel
-              </Button>
-            )}
-          </div>
+          <RowActions
+            layout="menu"
+            actions={[
+              { key: "view", label: "View details", icon: Eye, onClick: () => urlDrawer.show(a) },
+              { key: "edit", label: "Edit draft", icon: Pencil, hidden: !available.includes("edit"), onClick: () => onEdit(a) },
+              { key: "submit", label: submittingId === a.advance_id ? "Submitting…" : "Submit for review", icon: Send, hidden: !available.includes("submit"), disabled: submittingId === a.advance_id, onClick: () => handleSubmitDraft(a) },
+              { key: "cancel", label: "Cancel request", icon: X, variant: "destructive", hidden: !available.includes("cancel"), onClick: () => { setCancelAdvance(a); setCancelOpen(true); } },
+            ]}
+          />
         );
       },
     },
@@ -297,6 +251,7 @@ const MyAdvancesTable: React.FC<MyAdvancesTableProps> = ({
             <DataTable
               data={paged}
               columns={columns}
+            onRowClick={(a) => urlDrawer.show(a)}
               pagination={{ page, limit: PAGE_SIZE, totalItems, totalPages }}
               onPageChange={(p) => {
                 if (p > 0 && p <= totalPages) setPage(p);

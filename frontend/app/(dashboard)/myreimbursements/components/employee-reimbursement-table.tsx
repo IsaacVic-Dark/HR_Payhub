@@ -24,6 +24,7 @@ import {
 } from "@/app/(dashboard)/reimbursements/components/reimbursement-item-fields";
 import { toast } from "sonner";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { useAuth } from "@/lib/AuthContext";
 
 const CATEGORY_OPTIONS = [
@@ -323,43 +324,18 @@ const EmployeeReimbursementTable: React.FC = () => {
         </div>
       ),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (r) => (
-        <div className="flex items-center gap-1">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => handleViewClick(r)}
-            className="h-8 w-8 p-0"
-            title="View"
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-          {CANCELLABLE.includes(r.status) && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => openAction(r, "cancel")}
-              className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-              title="Cancel claim"
-            >
-              <Ban className="h-4 w-4" />
-            </Button>
-          )}
-          {(r.status === "rejected" || !!r.partial_approval_amount) && !r.is_disputed && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => openAction(r, "dispute")}
-              className="h-8 w-8 p-0 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
-              title="Dispute decision"
-            >
-              <Scale className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
+        <RowActions
+          layout="menu"
+          actions={[
+            { key: "view", label: "View", icon: Eye, onClick: () => handleViewClick(r) },
+            { key: "cancel", label: "Cancel claim", icon: Ban, variant: "destructive", hidden: !CANCELLABLE.includes(r.status), onClick: () => openAction(r, "cancel") },
+            { key: "dispute", label: "Dispute decision", icon: Scale, hidden: !((r.status === "rejected" || !!r.partial_approval_amount) && !r.is_disputed), onClick: () => openAction(r, "dispute") },
+          ]}
+        />
       ),
     },
   ];
@@ -436,6 +412,7 @@ const EmployeeReimbursementTable: React.FC = () => {
           <DataTable
             data={reimbursements}
             columns={columns}
+            onRowClick={(r) => handleViewClick(r)}
             pagination={{
               page: filters.page || 1,
               limit: filters.per_page || 10,

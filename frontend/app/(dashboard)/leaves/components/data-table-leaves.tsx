@@ -22,6 +22,7 @@ import { LeaveActionDialog } from "@/app/(dashboard)/leaves/components/leave-act
 import { LeaveViewDrawer } from "@/app/(dashboard)/leaves/components/leave-view-drawer";
 import { toast } from "sonner";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { format } from "date-fns";
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import { type DateRange } from "react-day-picker";
@@ -538,40 +539,18 @@ const LeaveTable: React.FC = () => {
       header: "Email",
       cell: (leave) => leave.employee_email || "—",
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (leave) => (
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => handleViewClick(leave)}
-            className="h-8 w-8 p-0"
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-          {leave.status === "pending" && (
-            <>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => handleActionClick(leave, "approve")}
-                className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-              >
-                <Check className="h-4 w-4" />
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => handleActionClick(leave, "reject")}
-                className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </>
-          )}
-        </div>
+        <RowActions
+          layout="menu"
+          actions={[
+            { key: "view", label: "View details", icon: Eye, onClick: () => handleViewClick(leave) },
+            { key: "approve", label: "Approve", icon: Check, hidden: leave.status !== "pending", onClick: () => handleActionClick(leave, "approve") },
+            { key: "reject", label: "Reject", icon: X, variant: "destructive", hidden: leave.status !== "pending", onClick: () => handleActionClick(leave, "reject") },
+          ]}
+        />
       ),
     },
   ];
@@ -699,6 +678,7 @@ const LeaveTable: React.FC = () => {
           <DataTable
             data={leaves}
             columns={columns}
+            onRowClick={(leave) => handleViewClick(leave)}
             pagination={{
               page: filters.page || 1,
               limit: filters.per_page || 10,

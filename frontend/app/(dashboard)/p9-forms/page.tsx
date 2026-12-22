@@ -6,6 +6,7 @@ import { SectionCards, type CardDetail } from "@/components/section-cards";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { p9FormAPI, type P9FormType, type P9FormFilters, type P9StatisticRowType } from "@/services/api/p9forms";
 import { useAuth } from "@/lib/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -389,59 +390,19 @@ export default function P9FormsPage() {
       header: "Generated",
       cell: (p9Form) => new Date(p9Form.generatedat).toLocaleDateString(),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (p9Form) => (
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => handleViewClick(p9Form)}
-            className="h-8 w-8 p-0"
-            title="View Details"
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-
-          {p9Form.pdfpath && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => handleDownloadPdf(p9Form)}
-              className="h-8 w-8 p-0 text-blue-600 hover:text-blue-700"
-              title="Download PDF"
-            >
-              <Download className="h-4 w-4" />
-            </Button>
-          )}
-
-          {p9Form.status === "generated" && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => handleSendP9(p9Form)}
-              className="h-8 px-3 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-              title="Mark as Sent"
-            >
-              <Send className="h-4 w-4 mr-1" />
-              Send
-            </Button>
-          )}
-
-          {p9Form.status === "sent" && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => handleFileP9(p9Form)}
-              className="h-8 px-3 text-green-600 hover:text-green-700 hover:bg-green-50"
-              title="Mark as Filed"
-            >
-              <CheckCircle className="h-4 w-4 mr-1" />
-              File
-            </Button>
-          )}
-        </div>
+        <RowActions
+          layout="menu"
+          actions={[
+            { key: "view", label: "View details", icon: Eye, onClick: () => handleViewClick(p9Form) },
+            { key: "download", label: "Download PDF", icon: Download, hidden: !p9Form.pdfpath, onClick: () => handleDownloadPdf(p9Form) },
+            { key: "send", label: "Mark as sent", icon: Send, hidden: p9Form.status !== "generated", onClick: () => handleSendP9(p9Form) },
+            { key: "file", label: "Mark as filed", icon: CheckCircle, hidden: p9Form.status !== "sent", onClick: () => handleFileP9(p9Form) },
+          ]}
+        />
       ),
     },
   ];
@@ -559,6 +520,7 @@ export default function P9FormsPage() {
                 <DataTable
                   data={p9Forms}
                   columns={columns}
+            onRowClick={(p9Form) => handleViewClick(p9Form)}
                   pagination={{
                     page: filters.page || 1,
                     limit: filters.per_page || 10,

@@ -19,6 +19,7 @@ import { PayrollActionDialog } from "@/app/(dashboard)/payroll/components/payrol
 import { PayrollViewDrawer } from "@/app/(dashboard)/payroll/components/payroll-view-drawer";
 import { toast } from "sonner";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { useAuth } from "@/lib/AuthContext";
 import { employeeAPI } from "@/services/api/employee";
 import {
@@ -371,40 +372,18 @@ const PayrollTable: React.FC = () => {
       header: "Status",
       cell: (payroll) => getStatusBadge(payroll.status),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (payroll) => (
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => handleViewClick(payroll)}
-            className="h-8 w-8 p-0"
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-          {payroll.status === "pending" && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => handleActionClick(payroll, "review")}
-              className="h-8 w-8 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-            >
-              <Check className="h-4 w-4" />
-            </Button>
-          )}
-          {payroll.status === "approved" && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => handleActionClick(payroll, "finalize")}
-              className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-            >
-              <DollarSign className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
+        <RowActions
+          layout="menu"
+          actions={[
+            { key: "view", label: "View details", icon: Eye, onClick: () => handleViewClick(payroll) },
+            { key: "review", label: "Review", icon: Check, hidden: payroll.status !== "pending", onClick: () => handleActionClick(payroll, "review") },
+            { key: "finalize", label: "Finalize", icon: DollarSign, hidden: payroll.status !== "approved", onClick: () => handleActionClick(payroll, "finalize") },
+          ]}
+        />
       ),
     },
   ];
@@ -510,6 +489,7 @@ const PayrollTable: React.FC = () => {
           <DataTable
             data={payrolls}
             columns={columns}
+            onRowClick={(payroll) => handleViewClick(payroll)}
             pagination={{
               page: filters.page || 1,
               limit: filters.per_page || 10,

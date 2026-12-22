@@ -1,6 +1,7 @@
 "use client";
 
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { Button } from "@/components/ui/button";
 import { MasterHolidayType } from "@/services/api/public-holidays";
 import { Pencil, Trash2, RotateCcw } from "lucide-react";
@@ -118,44 +119,18 @@ export function DataTablePublicHolidays({
       header: "Status",
       cell: (holiday) => getStatusBadge(holiday.is_active),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (holiday) => (
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => onEdit(holiday)}
-            className="h-8 w-8 p-0 text-gray-600 hover:text-gray-700"
-            title="Edit"
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-          {holiday.is_active === 1 ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => onDeactivate(holiday)}
-              disabled={deleteLoading}
-              className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-              title="Deactivate"
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => onReactivate(holiday)}
-              disabled={deleteLoading}
-              className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-              title="Reactivate"
-            >
-              <RotateCcw className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
+        <RowActions
+          layout="icons"
+          actions={[
+            { key: "edit", label: "Edit", icon: Pencil, onClick: () => onEdit(holiday) },
+            { key: "deactivate", label: "Deactivate", icon: Trash2, variant: "destructive", hidden: holiday.is_active !== 1, disabled: deleteLoading, onClick: () => onDeactivate(holiday) },
+            { key: "reactivate", label: "Reactivate", icon: RotateCcw, hidden: holiday.is_active === 1, disabled: deleteLoading, onClick: () => onReactivate(holiday) },
+          ]}
+        />
       ),
     },
   ];

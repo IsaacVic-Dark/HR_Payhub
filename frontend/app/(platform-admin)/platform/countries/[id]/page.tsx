@@ -12,6 +12,7 @@ import {
   CountyFilters,
 } from "@/services/api/countries-counties";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { CountryFormDialog } from "@/app/(platform-admin)/platform/countries/components/country-form-dialog";
 import { CountyFormDialog } from "@/app/(platform-admin)/platform/countries/components/county-form-dialog";
 import { Button } from "@/components/ui/button";
@@ -162,40 +163,14 @@ export default function CountryDetailPage() {
             key: "actions",
             header: "Actions",
             cell: (county: CountyType) => (
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => handleEditCountyClick(county)}
-                  className="h-8 w-8 p-0 text-gray-600 hover:text-gray-700"
-                  title="Edit"
-                >
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                {county.is_active === 1 ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => handleDeactivateCounty(county)}
-                    disabled={actionLoading}
-                    className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-                    title="Deactivate"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => handleReactivateCounty(county)}
-                    disabled={actionLoading}
-                    className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-                    title="Reactivate"
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                  </Button>
-                )}
-              </div>
+              <RowActions
+                layout="icons"
+                actions={[
+                  { key: "edit", label: "Edit", icon: Pencil, onClick: () => handleEditCountyClick(county) },
+                  { key: "deactivate", label: "Deactivate", icon: Trash2, variant: "destructive", hidden: county.is_active !== 1, disabled: actionLoading, onClick: () => handleDeactivateCounty(county) },
+                  { key: "reactivate", label: "Reactivate", icon: RotateCcw, hidden: county.is_active === 1, disabled: actionLoading, onClick: () => handleReactivateCounty(county) },
+                ]}
+              />
             ),
           } as ColumnDef<CountyType>,
         ]

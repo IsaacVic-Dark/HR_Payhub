@@ -235,7 +235,7 @@ export function PaymentsModule() {
       {/* Payment Drawer */}
       <Drawer direction={isMobile ? "bottom" : "right"} open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
         <DrawerContent>
-          <DrawerHeader>
+          <DrawerHeader hideExpand>
             <DrawerTitle>
               {activePaymentType === "new" ? "New Payment" : `Process ${activePaymentType}`}
             </DrawerTitle>

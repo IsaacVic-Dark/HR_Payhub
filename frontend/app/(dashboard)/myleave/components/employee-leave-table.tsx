@@ -15,6 +15,7 @@ import { LeaveActionDialog } from "@/app/(dashboard)/leaves/components/leave-act
 import { EmployeeLeaveViewDrawer } from "@/app/(dashboard)/myleave/components/employee-leave-view-drawer";
 import { toast } from "sonner";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { format } from "date-fns";
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import { type DateRange } from "react-day-picker";
@@ -477,20 +478,14 @@ const EmployeeLeaveTable: React.FC = () => {
       header: "Approver",
       cell: (leave) => leave.approver_full_name || "—",
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (leave) => (
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => handleViewClick(leave)}
-            className="h-8 w-8 p-0"
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-        </div>
+        <RowActions
+          layout="icons"
+          actions={[{ key: "view", label: "View details", icon: Eye, onClick: () => handleViewClick(leave) }]}
+        />
       ),
     },
   ];
@@ -620,6 +615,7 @@ const EmployeeLeaveTable: React.FC = () => {
           <DataTable
             data={leaves}
             columns={columns}
+            onRowClick={(leave) => handleViewClick(leave)}
             pagination={{
               page: filters.page || 1,
               limit: filters.per_page || 10,

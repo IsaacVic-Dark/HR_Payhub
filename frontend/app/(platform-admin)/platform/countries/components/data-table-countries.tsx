@@ -1,9 +1,11 @@
 "use client";
 
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { Button } from "@/components/ui/button";
 import { CountryType } from "@/services/api/countries-counties";
 import { Eye, Pencil, Trash2, RotateCcw } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 
 interface DataTableCountriesProps {
   countries: CountryType[];
@@ -95,65 +97,20 @@ export function DataTableCountries({
       header: "Status",
       cell: (country) => getStatusBadge(country.is_active),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (country) => (
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => onView(country)}
-            className="h-8 w-8 p-0"
-            title="Quick view"
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => onViewDetails(country)}
-            className="h-8 px-3 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-          >
-            View Details
-          </Button>
-          {canWrite && (
-            <>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => onEdit(country)}
-                className="h-8 w-8 p-0 text-gray-600 hover:text-gray-700"
-                title="Edit"
-              >
-                <Pencil className="h-4 w-4" />
-              </Button>
-              {country.is_active === 1 ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => onDeactivate(country)}
-                  disabled={deleteLoading}
-                  className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-                  title="Deactivate"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => onReactivate(country)}
-                  disabled={deleteLoading}
-                  className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-                  title="Reactivate"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                </Button>
-              )}
-            </>
-          )}
-        </div>
+        <RowActions
+          layout="menu"
+          actions={[
+            { key: "view", label: "Quick view", icon: Eye, onClick: () => onView(country) },
+            { key: "details", label: "View details page", icon: ExternalLink, onClick: () => onViewDetails(country) },
+            { key: "edit", label: "Edit", icon: Pencil, hidden: !canWrite, onClick: () => onEdit(country) },
+            { key: "deactivate", label: "Deactivate", icon: Trash2, variant: "destructive", separatorBefore: true, hidden: !(canWrite && country.is_active === 1), disabled: deleteLoading, onClick: () => onDeactivate(country) },
+            { key: "reactivate", label: "Reactivate", icon: RotateCcw, separatorBefore: true, hidden: !(canWrite && country.is_active !== 1), disabled: deleteLoading, onClick: () => onReactivate(country) },
+          ]}
+        />
       ),
     },
   ];
@@ -162,6 +119,7 @@ export function DataTableCountries({
     <DataTable
       data={countries}
       columns={columns}
+            onRowClick={(country) => onView(country)}
       pagination={pagination}
       onPageChange={onPageChange}
       onLimitChange={onLimitChange}

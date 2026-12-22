@@ -37,6 +37,7 @@ import {
 } from "@/app/(dashboard)/reimbursements/components/reimbursement-item-fields";
 import { toast } from "sonner";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import {
   Select,
   SelectContent,
@@ -445,124 +446,25 @@ const DataTableReimbursements: React.FC = () => {
         </div>
       ),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (r) => (
-        <div className="flex items-center gap-1">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => handleViewClick(r)}
-            className="h-8 w-8 p-0"
-            title="View"
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-
-          {STAGE_STATUSES.includes(r.status) && (
-            <>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => openAction(r, "approve")}
-                className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-                title="Approve"
-              >
-                <Check className="h-4 w-4" />
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => openAction(r, "reject")}
-                className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-                title="Reject"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => openAction(r, "request-clarification")}
-                className="h-8 w-8 p-0 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
-                title="Request clarification"
-              >
-                <MessageCircleQuestion className="h-4 w-4" />
-              </Button>
-            </>
-          )}
-
-          {!!r.is_disputed && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => openAction(r, "resolve-dispute")}
-              className="h-8 w-8 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-              title="Resolve dispute"
-            >
-              <Scale className="h-4 w-4" />
-            </Button>
-          )}
-
-          {r.status === "scheduled" && r.payout_method === "payroll" && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => attachToPayrun(r)}
-              className="h-8 w-8 p-0 text-purple-600 hover:text-purple-700 hover:bg-purple-50"
-              title="Attach to payrun"
-            >
-              <CalendarClock className="h-4 w-4" />
-            </Button>
-          )}
-
-          {r.status === "scheduled" && r.payout_method !== "payroll" && !r.payment_transaction_id && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => openAction(r, "process-payment")}
-              className="h-8 w-8 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-              title="Process payment"
-            >
-              <Banknote className="h-4 w-4" />
-            </Button>
-          )}
-
-          {(r.status === "scheduled" || r.status === "partpaid") && r.payment_transaction_id && (
-            <>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => openAction(r, "confirm-payment")}
-                className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-                title="Confirm payment"
-              >
-                <ShieldCheck className="h-4 w-4" />
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => openAction(r, "fail-payment")}
-                className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-                title="Mark payment failed"
-              >
-                <ShieldX className="h-4 w-4" />
-              </Button>
-            </>
-          )}
-
-          {(r.status === "paid" || r.status === "partpaid") && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => openAction(r, "reverse")}
-              className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-              title="Reverse payment"
-            >
-              <Undo2 className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
+        <RowActions
+          layout="menu"
+          actions={[
+            { key: "view", label: "View", icon: Eye, onClick: () => handleViewClick(r) },
+            { key: "approve", label: "Approve", icon: Check, hidden: !STAGE_STATUSES.includes(r.status), onClick: () => openAction(r, "approve") },
+            { key: "request-clarification", label: "Request clarification", icon: MessageCircleQuestion, hidden: !STAGE_STATUSES.includes(r.status), onClick: () => openAction(r, "request-clarification") },
+            { key: "resolve-dispute", label: "Resolve dispute", icon: Scale, hidden: !r.is_disputed, onClick: () => openAction(r, "resolve-dispute") },
+            { key: "attach", label: "Attach to payrun", icon: CalendarClock, hidden: !(r.status === "scheduled" && r.payout_method === "payroll"), onClick: () => attachToPayrun(r) },
+            { key: "process-payment", label: "Process payment", icon: Banknote, hidden: !(r.status === "scheduled" && r.payout_method !== "payroll" && !r.payment_transaction_id), onClick: () => openAction(r, "process-payment") },
+            { key: "confirm-payment", label: "Confirm payment", icon: ShieldCheck, hidden: !((r.status === "scheduled" || r.status === "partpaid") && r.payment_transaction_id), onClick: () => openAction(r, "confirm-payment") },
+            { key: "fail-payment", label: "Mark payment failed", icon: ShieldX, variant: "destructive", separatorBefore: true, hidden: !((r.status === "scheduled" || r.status === "partpaid") && r.payment_transaction_id), onClick: () => openAction(r, "fail-payment") },
+            { key: "reverse", label: "Reverse payment", icon: Undo2, variant: "destructive", hidden: !(r.status === "paid" || r.status === "partpaid"), onClick: () => openAction(r, "reverse") },
+            { key: "reject", label: "Reject", icon: X, variant: "destructive", separatorBefore: true, hidden: !STAGE_STATUSES.includes(r.status), onClick: () => openAction(r, "reject") },
+          ]}
+        />
       ),
     },
   ];
@@ -680,6 +582,7 @@ const DataTableReimbursements: React.FC = () => {
           <DataTable
             data={reimbursements}
             columns={columns}
+            onRowClick={(r) => handleViewClick(r)}
             pagination={{
               page: filters.page || 1,
               limit: filters.per_page || 10,

@@ -18,6 +18,7 @@ import { LoanActionDialog } from "@/app/(dashboard)/loans/components/loan-action
 import { LoanViewDrawer } from "@/app/(dashboard)/loans/components/loan-view-drawer";
 import { toast } from "sonner";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { useAuth } from "@/lib/AuthContext";
 import { cn } from "@/lib/utils";
 
@@ -173,41 +174,25 @@ const MyLoansTable: React.FC<MyLoansTableProps> = ({ loans, loading, error, onRe
       header: "Monthly Deduction",
       cell: (loan) => <span className="text-sm">{fmtKES(loan.monthly_deduction)}</span>,
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (loan) => {
         // appeal availability mirrors getAvailableActions("employee", ...) but is
-        // computed generically here in case userType isn't strictly "employee"
+        // computed generically here in case userType is not strictly "employee"
         // (e.g. an admin viewing their own loans through this component).
         const canAppeal = getAvailableActions(loan, userType).includes("appeal");
         const alreadyAppealed = loan.status === "appealed";
 
         return (
-          <div className="flex items-center gap-1 flex-wrap">
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => { urlDrawer.show(loan); }}
-              className="h-7 w-7 p-0 text-gray-500 hover:text-gray-700"
-              title="View details"
-            >
-              <Eye className="h-3.5 w-3.5" />
-            </Button>
-
-            {canAppeal && !alreadyAppealed && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => openAppeal(loan)}
-                className="h-7 px-2 text-xs bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100"
-                title="Submit Appeal"
-              >
-                <Gavel className="h-3 w-3 mr-1" />
-                Appeal
-              </Button>
-            )}
-
+          <div className="flex items-center gap-1">
+            <RowActions
+              layout="icons"
+              actions={[
+                { key: "view", label: "View details", icon: Eye, onClick: () => urlDrawer.show(loan) },
+                { key: "appeal", label: "Submit appeal", icon: Gavel, hidden: !canAppeal || alreadyAppealed, onClick: () => openAppeal(loan) },
+              ]}
+            />
             {alreadyAppealed && (
               <span className="text-xs text-orange-600 font-medium">Appeal pending</span>
             )}
@@ -253,6 +238,7 @@ const MyLoansTable: React.FC<MyLoansTableProps> = ({ loans, loading, error, onRe
             <DataTable
               data={pagedLoans}
               columns={columns}
+            onRowClick={(loan) => urlDrawer.show(loan)}
               pagination={{ page, limit: PAGE_SIZE, totalItems, totalPages }}
               onPageChange={(p) => { if (p > 0 && p <= totalPages) setPage(p); }}
               onLimitChange={() => {}}
