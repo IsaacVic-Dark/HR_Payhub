@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { DataTable, ColumnDef } from "@/components/table";
+import { RowActions } from "@/components/row-actions";
 import { useAuth } from "@/lib/AuthContext";
 
 const CATEGORY_OPTIONS = [
@@ -268,32 +269,17 @@ const DataTableAllowanceTypes: React.FC = () => {
       header: "Status",
       cell: (r) => getStatusBadge(r.status),
     },
-    {
+        {
       key: "actions",
       header: "Actions",
       cell: (r) => (
-        <div className="flex items-center gap-1">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => openEdit(r)}
-            className="h-8 w-8 p-0"
-            title="Edit"
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-          {r.status !== "ARCHIVED" && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setArchiveTarget(r)}
-              className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-              title="Archive"
-            >
-              <Archive className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
+        <RowActions
+          layout="icons"
+          actions={[
+            { key: "edit", label: "Edit", icon: Pencil, onClick: () => openEdit(r) },
+            { key: "archive", label: "Archive", icon: Archive, variant: "destructive", hidden: r.status === "ARCHIVED", onClick: () => setArchiveTarget(r) },
+          ]}
+        />
       ),
     },
   ];
