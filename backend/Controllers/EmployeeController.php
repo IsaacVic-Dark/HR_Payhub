@@ -199,7 +199,7 @@ class EmployeeController
                 'role' => 'required,string',
                 'job_title_id' => 'numeric',
                 'department_id' => 'numeric',
-                'reports_to' => 'required,numeric',
+                'reports_to' => 'numeric',
                 'base_salary' => 'required,numeric',
                 'bank_account_number' => 'string',
                 'tax_id' => 'string',
@@ -319,7 +319,7 @@ class EmployeeController
                     $domain = $orgResult[0]->domain;
 
                     // 2. Generate email and username
-                    $baseEmail    = strtolower(substr($data['first_name'], 0, 1)) . '.' . strtolower($data['surname']);
+                    $baseEmail    = strtolower(substr($data['firstname'], 0, 1)) . '.' . strtolower($data['surname']);
                     $baseUsername = $baseEmail;
                     $email        = $baseEmail . '@' . $domain;
                     $username     = $baseUsername;
@@ -338,8 +338,8 @@ class EmployeeController
                     }
 
                     // 4. Insert user with the unique email
-                    $personalEmail = !empty($data['personal_email']) ? "'{$data['personal_email']}'" : 'NULL';
-                    $middleName    = !empty($data['middle_name'])    ? "'{$data['middle_name']}'"    : 'NULL';
+                    $personalEmail = !empty($data['personalemail']) ? "'" . addslashes($data['personalemail']) . "'" : 'NULL';
+                    $middleName    = !empty($data['middlename'])    ? "'" . addslashes($data['middlename']) . "'"    : 'NULL';
 
                     $insertUserSQL = "INSERT INTO users (
                         organization_id, username, first_name, middle_name, surname,
@@ -352,7 +352,7 @@ class EmployeeController
                     DB::raw($insertUserSQL, [
                         ':org_id'        => $orgId,
                         ':username'      => $username,
-                        ':first_name'    => $data['first_name'],
+                        ':first_name'    => $data['firstname'],
                         ':surname'       => $data['surname'],
                         ':password_hash' => $default_password,
                         ':email'         => $email,
@@ -371,7 +371,7 @@ class EmployeeController
                 //         ? $data['workemail']
                 //         : null);  // will be set by migration for existing; new ones need it supplied or leave null
 
-                $workemail = $data['workemail'];
+                $workemail = $data['workemail'] ?? null;
 
                 $insertEmployeeSQL = "INSERT INTO employees (
                     organization_id, user_id, has_user, employee_number, firstname, middlename, surname,
@@ -396,10 +396,10 @@ class EmployeeController
                     ':start_date'          => $data['start_date'] ?? null,
                     ':job_title_id'        => $data['job_title_id'] ?? null,
                     ':department_id'       => $data['department_id'] ?? null,
-                    ':reports_to'          => $data['reports_to'],
+                    ':reports_to'          => $data['reports_to'] ?? null,
                     ':base_salary'         => $data['base_salary'],
-                    ':bank_account_number' => $data['bank_account_number'],
-                    ':tax_id'              => $data['tax_id'],
+                    ':bank_account_number' => $data['bank_account_number'] ?? null,
+                    ':tax_id'              => $data['tax_id'] ?? null,
                     ':workemail'           => $workemail,
                     ':personalemail'       => $data['personalemail'],
                 ]);
