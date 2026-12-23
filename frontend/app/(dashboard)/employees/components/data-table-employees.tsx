@@ -570,7 +570,7 @@ const DataTableEmployees: React.FC<DataTableEmployeesProps> = ({
         <EmployeeDrawer
           employee={{
             id: urlEmployee.id.toString(),
-            name: `${urlEmployee.firstname} ${urlEmployee.surname}`,
+            name: [urlEmployee.firstname, urlEmployee.middlename, urlEmployee.surname].filter(Boolean).join(" "),
             email: urlEmployee.workemail || "",
             p_email: urlEmployee.personal_email || "",
             workemail: urlEmployee.workemail || "",
@@ -599,7 +599,10 @@ const DataTableEmployees: React.FC<DataTableEmployeesProps> = ({
         <EmployeeDrawerEdit
           employee={{
             id: urlEmployee.id.toString(),
-            name: `${urlEmployee.firstname} ${urlEmployee.surname}`,
+            name: [urlEmployee.firstname, urlEmployee.middlename, urlEmployee.surname].filter(Boolean).join(" "),
+            firstname: urlEmployee.firstname,
+            middlename: urlEmployee.middlename ?? "",
+            surname: urlEmployee.surname,
             email: urlEmployee.workemail || "",
             p_email: urlEmployee.personal_email || "",
             personal_email: urlEmployee.personalemail || urlEmployee.personal_email || "",
@@ -622,7 +625,9 @@ const DataTableEmployees: React.FC<DataTableEmployeesProps> = ({
             personalemail: urlEmployee.personalemail || urlEmployee.personal_email || "",
             start_date: urlEmployee.start_date,
           }}
+          key={urlEmployee.id}
           open={drawerType === "edit"}
+          onEmployeeUpdated={fetchEmployees}
           onOpenChange={(v) => { if (!v) closeDrawer(); }}
         />
       )}

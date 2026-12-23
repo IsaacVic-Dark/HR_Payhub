@@ -716,7 +716,7 @@ class EmployeeController
 
             // Employees can only update their own basic info
             if ($user['user_type'] === 'employee') {
-                $allowedFields = ['phone', 'personal_email'];
+                $allowedFields = ['phone', 'personalemail'];
             }
             // Managers can update team members' basic info but not financial data
             elseif ($user['user_type'] === 'department_manager') {
@@ -724,11 +724,11 @@ class EmployeeController
             }
             // Payroll can only update payroll-related fields
             elseif (in_array($user['user_type'], ['payroll_manager', 'payroll_officer'])) {
-                $allowedFields = ['base_salary', 'bank_account_number', 'tax_id'];
+                $allowedFields = ['base_salary', 'bank_account_number', 'bank_name', 'tax_id'];
             }
             // Finance can only update financial fields
             elseif (in_array($user['user_type'], ['accountant', 'finance_manager'])) {
-                $allowedFields = ['bank_account_number', 'tax_id'];
+                $allowedFields = ['bank_account_number', 'bank_name', 'tax_id'];
             }
             // Auditors have no update permissions
             elseif (in_array($user['user_type'], ['auditor', 'compliance_officer'])) {
@@ -743,7 +743,7 @@ class EmployeeController
                 'user_id'            => 'numeric',
                 'employee_number'    => 'string',
                 'firstname'          => 'string',
-                'middlename'         => 'string',
+                'middlename'         => 'string,max-length50',
                 'surname'            => 'string',
                 'email'              => 'email',
                 'personalemail'      => 'email',
@@ -757,8 +757,33 @@ class EmployeeController
                 'reports_to'         => 'numeric',
                 'base_salary'        => 'numeric',
                 'bank_account_number' => 'string',
-                'tax_id'             => 'string'
+                'tax_id'             => 'string',
+                'bank_name'          => 'string,max-length100',
+                'status'             => 'string',
+                'employment_type'    => 'string',
+                'work_location'      => 'string'
             ]);
+
+            // validate() returns null for both "not sent" and "sent empty",
+            // so look at the raw input to know which fields the client meant to change.
+            $input = getInputData();
+
+            // validate() HTML-encodes strings; store the real characters (e.g. Ng'ang'a)
+            $data = array_map(
+                fn($v) => is_string($v) ? htmlspecialchars_decode($v, ENT_QUOTES) : $v,
+                $data
+            );
+
+            $enums = [
+                'status'          => ['active', 'on_leave', 'on_probation', 'suspended', 'resigned', 'terminated', 'retired', 'deceased'],
+                'employment_type' => ['full_time', 'part_time', 'contract'],
+                'work_location'   => ['on-site', 'hybrid', 'remote'],
+            ];
+            foreach ($enums as $field => $values) {
+                if (isset($data[$field]) && !in_array($data[$field], $values, true)) {
+                    return responseJson(success: false, message: "Invalid $field. Allowed values: " . implode(', ', $values), code: 400);
+                }
+            }
 
             // Validate role if provided
             if (isset($data['role'])) {
@@ -800,112 +825,90 @@ class EmployeeController
                 }
             }
 
-            // Separate employee data from user data
-            $employeeData = array_filter([
-                'employee_number'     => $data['employee_number']     ?? null,
-                'phone'               => $data['phone']               ?? null,
-                'hire_date'           => $data['hire_date']           ?? null,
-                'start_date'          => $data['start_date']          ?? null,
-                'job_title_id'        => $data['job_title_id']        ?? null,
-                'department_id'       => $data['department_id']       ?? null,
-                'reports_to'          => $data['reports_to']          ?? null,
-                'base_salary'         => $data['base_salary']         ?? null,
-                'bank_account_number' => $data['bank_account_number'] ?? null,
-                'workemail' => $data['workemail'] ?? null,
-                'tax_id'              => $data['tax_id']              ?? null,
-            ], fn($v) => $v !== null);
+            $rows = DB::raw(
+                "SELECT id, user_id, has_user FROM employees WHERE id = :id AND organization_id = :org_id LIMIT 1",
+                [':id' => $id, ':org_id' => $orgId]
+            );
+            if (empty($rows)) {
+                return responseJson(success: false, message: "Employee not found", code: 404);
+            }
+            $employee = $rows[0];
 
-            $userData = array_filter([
-                'firstname'    => $data['firstname']    ?? null,
-                'middlename'   => $data['middlename']   ?? null,
-                'surname'      => $data['surname']      ?? null,
-                'email'        => $data['email']        ?? null,
-                'personalemail' => $data['personalemail'] ?? null,
-                'user_type'    => $data['role']         ?? null,  // role maps to user_type on users table
-            ], fn($v) => $v !== null);
+            // Names and emails live on the employees table; users only holds the login.
+            $employeeFields = [
+                'employee_number', 'firstname', 'middlename', 'surname', 'personalemail', 'workemail',
+                'phone', 'hire_date', 'start_date', 'job_title_id', 'department_id', 'reports_to',
+                'base_salary', 'bank_account_number', 'bank_name', 'tax_id',
+                'status', 'employment_type', 'work_location',
+            ];
+            $clearable = [
+                'middlename', 'phone', 'job_title_id', 'department_id', 'reports_to',
+                'bank_account_number', 'bank_name', 'tax_id',
+            ];
+            if (!$employee->user_id) {
+                $clearable[] = 'workemail'; // it is the login for employees with an account
+            }
 
-            if (isset($userData['email'])) {
-                // First get the current employee to find their user_id
-                $currentEmployee = DB::table('employees')->selectAllWhere('organization_id', $orgId);
-                $currentEmployee = array_filter($currentEmployee, fn($e) => $e->id == $id);
-
-                if (!$currentEmployee) {
-                    return responseJson(
-                        success: false,
-                        message: "Employee not found",
-                        code: 404
-                    );
+            $employeeData = [];
+            foreach ($employeeFields as $field) {
+                if (!array_key_exists($field, $input) || !array_key_exists($field, $data)) {
+                    continue; // not sent, or not permitted for this role
                 }
+                if ($data[$field] === null || $data[$field] === '') {
+                    if (!in_array($field, $clearable, true)) {
+                        return responseJson(success: false, message: "$field cannot be empty", code: 400);
+                    }
+                    $employeeData[$field] = null;
+                    continue;
+                }
+                $employeeData[$field] = $data[$field];
+            }
 
-                $currentEmployee = array_values($currentEmployee)[0];
+            $userData = [];
+            if (!empty($data['role'])) {
+                $userData['user_type'] = $data['role'];
+            }
+            if ($employee->user_id && !empty($employeeData['workemail'])) {
+                $userData['email'] = $employeeData['workemail']; // work email is the login
+            }
 
-                // Check if email exists for a different user
-                $existingEmail = DB::table('users')->selectAllWhere('email', $userData['email']);
-                if ($existingEmail && $existingEmail[0]->id != $currentEmployee->user_id) {
-                    return responseJson(
-                        success: false,
-                        message: "Email already exists",
-                        code: 400
-                    );
+            // Check every unique email before writing anything
+            if (!empty($employeeData['personalemail']) && DB::raw(
+                "SELECT id FROM employees WHERE personalemail = :email AND id != :id LIMIT 1",
+                [':email' => $employeeData['personalemail'], ':id' => $id]
+            )) {
+                return responseJson(success: false, message: "Personal email already exists", code: 400);
+            }
+            if (!empty($employeeData['workemail'])) {
+                $taken = DB::raw(
+                    "SELECT id FROM employees WHERE organization_id = :org_id AND workemail = :email AND id != :id LIMIT 1",
+                    [':org_id' => $orgId, ':email' => $employeeData['workemail'], ':id' => $id]
+                ) ?: DB::raw(
+                    "SELECT id FROM users WHERE email = :email AND id != :user_id LIMIT 1",
+                    [':email' => $employeeData['workemail'], ':user_id' => (int) $employee->user_id]
+                );
+                if ($taken) {
+                    return responseJson(success: false, message: "Work email already exists", code: 400);
                 }
             }
 
-            if (isset($data['user_id'])) {
-                $user = DB::table('users')->selectAllWhereID($data['user_id']);
-                if (!$user) {
-                    return responseJson(
-                        success: false,
-                        message: "Invalid user_id",
-                        code: 400
-                    );
-                }
-            }
-
-            if (isset($employeeData['reports_to'])) {
-                $manager = DB::table('employees')->selectAllWhereID($employeeData['reports_to']);
+            if (!empty($employeeData['reports_to'])) {
+                $manager = DB::raw(
+                    "SELECT id FROM employees WHERE id = :m AND organization_id = :org_id AND id != :id LIMIT 1",
+                    [':m' => $employeeData['reports_to'], ':org_id' => $orgId, ':id' => $id]
+                );
                 if (!$manager) {
-                    return responseJson(
-                        success: false,
-                        message: "Invalid reports_to (manager)",
-                        code: 400
-                    );
+                    return responseJson(success: false, message: "Invalid reports_to (manager)", code: 400);
                 }
             }
 
             if (empty($employeeData) && empty($userData)) {
-                return responseJson(
-                    success: false,
-                    message: "No data provided for update",
-                    code: 400
-                );
+                return responseJson(success: false, message: "No data provided for update", code: 400);
             }
 
-            // Get employee to find user_id
-            $employee = DB::table('employees')->selectAllWhere('organization_id', $orgId);
-            $employee = array_filter($employee, fn($e) => $e->id == $id);
-            if (!$employee) {
-                return responseJson(
-                    success: false,
-                    message: "Employee not found",
-                    code: 404
-                );
-            }
-
-            $employee = array_values($employee)[0];
-
-            // Update employee table
             if (!empty($employeeData)) {
                 DB::table('employees')->update($employeeData, 'id', $id);
             }
-
-            if (isset($data['workemail']) && $employee->has_user && $employee->user_id) {
-                DB::raw(
-                    "UPDATE users SET email = :workemail WHERE id = :user_id",
-                    [':workemail' => $data['workemail'], ':user_id' => $employee->user_id]
-                );
-            }
-
-            // Update user table
             if (!empty($userData) && $employee->user_id) {
                 DB::table('users')->update($userData, 'id', $employee->user_id);
             }

@@ -42,6 +42,9 @@ type EmploymentType = "full_time" | "part_time" | "contract";
 type WorkLocation = "on-site" | "remote" | "hybrid";
 
 export type Employee = {
+  firstname?: string;
+  middlename?: string;
+  surname?: string;
   id: string;
   img: React.ReactNode;
   salary: number;
@@ -1072,6 +1075,7 @@ export function EmployeeDrawer({
                       {employee.name
                         .split(" ")
                         .map((n) => n[0])
+                        .filter((_, i, all) => i === 0 || i === all.length - 1)
                         .join("")
                         .toUpperCase()}
                     </span>
@@ -1217,11 +1221,13 @@ export function EmployeeDrawerEdit({
   children,
   open: openProp,
   onOpenChange: onOpenChangeProp,
+  onEmployeeUpdated,
 }: {
   employee: Employee;
   children?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  onEmployeeUpdated?: () => void;
 }) {
   const isMobile = useIsMobile();
   const [isDrawerOpenInternal, setIsDrawerOpenInternal] = React.useState(false);
@@ -1235,9 +1241,9 @@ export function EmployeeDrawerEdit({
     : setIsDrawerOpenInternal;
 
   const [formData, setFormData] = React.useState({
-    firstname: employee.name.split(" ")[0] || "",
-    middle_name: "",
-    surname: employee.name.split(" ").slice(1).join(" ") || "",
+    firstname: employee.firstname || "",
+    middle_name: employee.middlename || "",
+    surname: employee.surname || "",
     email: employee.email || "",
     personalemail: employee.personalemail || "",
     workemail: employee.workemail || "",
@@ -1339,7 +1345,6 @@ export function EmployeeDrawerEdit({
         middlename?: string;
         surname?: string;
         email?: string;
-        employee_number: string;
         personalemail?: string;
         workemail?: string;
         phone?: string;
@@ -1347,29 +1352,21 @@ export function EmployeeDrawerEdit({
         start_date?: string;
         job_title_id?: number;
         department_id?: number;
-        reports_to?: number;
+        reports_to?: number | null;
         base_salary?: string;
         bank_account_number?: string;
         status?: Employee["status"];
         employment_type?: EmploymentType;
         work_location?: WorkLocation;
-      } = {
-        employee_number: employee.id,
-      };
+      } = {};
 
       // Compare with original employee data
-      const originalFirstName = employee.name.split(" ")[0] || "";
-      const originalSurname = employee.name.split(" ").slice(1).join(" ") || "";
-
-      if (formData.firstname !== originalFirstName)
+      if (formData.firstname !== (employee.firstname || ""))
         payload.firstname = formData.firstname;
-
-      // Handle middle_name - only include if it has a value, otherwise omit it
-      if (formData.middle_name && formData.middle_name.trim()) {
-        payload.middlename = formData.middle_name;
-      }
-
-      if (formData.surname !== originalSurname)
+      // An empty string clears the middle name
+      if (formData.middle_name.trim() !== (employee.middlename || ""))
+        payload.middlename = formData.middle_name.trim();
+      if (formData.surname !== (employee.surname || ""))
         payload.surname = formData.surname;
       if (formData.workemail !== (employee.workemail || ""))
         payload.workemail = formData.workemail;
@@ -1401,7 +1398,7 @@ export function EmployeeDrawerEdit({
       if (formData.reports_to !== (employee.reports_to || "")) {
         payload.reports_to = formData.reports_to
           ? parseInt(formData.reports_to)
-          : undefined;
+          : null;
       }
       if (formData.base_salary !== employee.salary.toString())
         payload.base_salary = formData.base_salary;
@@ -1449,6 +1446,7 @@ export function EmployeeDrawerEdit({
 
       if (response.success) {
         toast.success("Employee updated successfully!");
+        onEmployeeUpdated?.();
         setIsDrawerOpen(false);
       } else {
         toast.error(response.error || "Failed to update employee");
