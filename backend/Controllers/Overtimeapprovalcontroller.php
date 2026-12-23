@@ -570,20 +570,44 @@ class OvertimeApprovalController
         $orig = $origDetailRows[0];
 
         $config = loadTaxConfig((int) $orgId);
+        $overtimeAmount = (float) $overtime->overtime_amount;
 
-        $overtimeAmount   = (float) $overtime->overtime_amount;
-        $newBasisForTax   = (float) $orig->basic_salary + $overtimeAmount;
-        $otherVariablePay = (float) $orig->bonus_amount + (float) $orig->commission_amount;
-        $newGrossPay      = $newBasisForTax + $otherVariablePay;
+        // Everything already in the original run and its adjustment runs.
+        $paidRows = DB::raw(
+            "SELECT pd.* FROM payrun_details pd
+               JOIN payruns pr ON pr.id = pd.payrun_id
+              WHERE pd.employee_id = :employee_id AND pr.deleted_at IS NULL
+                AND (pr.id = :original OR pr.parent_payrun_id = :parent)",
+            [':employee_id' => $overtime->employee_id, ':original' => $originalPayrun->id, ':parent' => $originalPayrun->id]
+        );
+        $paid = array_fill_keys(['nssf', 'shif', 'housing_levy', 'taxable_income', 'tax_before_relief', 'paye'], 0.0);
+        $variablePay = 0.0;
+        foreach ($paidRows as $row) {
+            $figures = \App\Services\P9Builder::statutory($row);
+            if ($figures['missing']) {
+                throw new \RuntimeException('The original payrun has no recorded statutory figures; cannot compute the adjustment.');
+            }
+            foreach ($paid as $key => $value) {
+                $paid[$key] += $figures[$key];
+            }
+            $variablePay += (float) $row->overtime_amount + (float) $row->bonus_amount + (float) $row->commission_amount;
+        }
+        $variablePay += $overtimeAmount;
 
-        $recomputed = calculateNetPay($newBasisForTax, $newGrossPay, $config);
+        $basic = (float) $orig->basic_salary;
+        $allowance = (float) ($orig->taxable_allowance ?? 0);
+        $reimbursement = (float) ($orig->taxable_reimbursement ?? 0);
+        $recomputed = calculateNetPay(
+            $basic, $basic + $allowance + $reimbursement + $variablePay, $config,
+            0.0, $reimbursement, $allowance, $variablePay
+        );
 
-        $deltaNssf         = round($recomputed['nssf']              - (float) $orig->nssf,               2);
-        $deltaShif         = round($recomputed['shif']              - (float) $orig->shif,                2);
-        $deltaHousingLevy  = round($recomputed['housing_levy']      - (float) $orig->housing_levy,        2);
-        $deltaTaxable      = round($recomputed['taxable_income']    - (float) $orig->taxable_income,      2);
-        $deltaTaxBefore    = round($recomputed['tax_before_relief'] - (float) $orig->tax_before_relief,   2);
-        $deltaPaye         = round($recomputed['paye']              - (float) $orig->paye,                2);
+        $deltaNssf         = round($recomputed['nssf']              - $paid['nssf'], 2);
+        $deltaShif         = round($recomputed['shif']              - $paid['shif'], 2);
+        $deltaHousingLevy  = round($recomputed['housing_levy']      - $paid['housing_levy'], 2);
+        $deltaTaxable      = round($recomputed['taxable_income']    - $paid['taxable_income'], 2);
+        $deltaTaxBefore    = round($recomputed['tax_before_relief'] - $paid['tax_before_relief'], 2);
+        $deltaPaye         = round($recomputed['paye']              - $paid['paye'], 2);
         $deltaTotalDeduct  = round($deltaNssf + $deltaShif + $deltaHousingLevy + $deltaPaye, 2);
         $deltaNetPay       = round($overtimeAmount - $deltaTotalDeduct, 2);
 
