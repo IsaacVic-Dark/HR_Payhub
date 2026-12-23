@@ -467,20 +467,18 @@ class PayrunProcessingService
         $advanceIntegration = new AdvancePayrollIntegrationService();
         $advanceIntegration->rollbackForReprocess($orgId, $payrun->id, $employeeId, $userId);
 
-        $loanDeductions       = $this->getLoanInstalment($employeeId, $periodStart, $periodEnd, $deductionConfigs);
         $attendanceDeductions = $this->getAttendanceDeductionsTotal($employeeId, $periodStart, $periodEnd, $existingDetailId, $orgId);
-        $otherDeductions      = $loanDeductions['total'] + $attendanceDeductions['total'];
+        $otherDeductions      = $attendanceDeductions['total'];
 
         // --- Statutory calculations ---
         // Overtime, bonus, and commission are taxable under PAYE — unlike
         // reimbursements they're not expense repayments — but like
         // reimbursements/allowances they're not pensionable pay, so they
-        // go into the PAYE base only, never into NSSF/SHIF/Housing Levy.
+        // go into the PAYE base only, never into NSSF.
         $taxableOtherEarnings = $overtimeAmount + $bonusAmount + $commissionAmount;
 
-        // Projected net pay BEFORE any advance recovery (gross - statutory - other
-        // deductions). The advance recovery is a post-tax deduction: it is not in
-        // taxable income, so PAYE / NSSF / SHIF / Housing Levy are unaffected.
+        // Advances are recovered before loans: loans are what gets reduced
+        // when the deduction limit is reached.
         $preAdvanceCalc = calculateNetPay(
             $basicSalary, $grossPay, $taxConfig, $otherDeductions,
             $taxableReimbursement, $taxableAllowance, $taxableOtherEarnings
@@ -488,8 +486,19 @@ class PayrunProcessingService
         $advanceDeductions = $advanceIntegration->prepare(
             $orgId, $payrun->id, $employeeId, $userId, Money::toCents($preAdvanceCalc['net_pay'])
         );
+
+        // Adjustment runs carry no loan instalment.
+        $loanDeductions = ['total' => 0.0, 'items' => []];
+        if (($payrun->payrun_type ?? 'regular') !== 'off_cycle') {
+            $notWages = $taxableReimbursement + $nontaxableReimbursement + $advancePayouts['total'];
+            $loanDeductions = LoanPolicy::plan(
+                $employeeId, $periodEnd, $grossPay - $notWages,
+                $preAdvanceCalc['net_pay'] - $advanceDeductions['total'] - $notWages
+            );
+        }
+
         // Included in total_deductions, reduces net_pay.
-        $extraDeductions = $otherDeductions + $advanceDeductions['total'];
+        $extraDeductions = $otherDeductions + $advanceDeductions['total'] + $loanDeductions['total'];
 
         $calc = calculateNetPay(
             $basicSalary, $grossPay, $taxConfig, $extraDeductions,
@@ -512,6 +521,13 @@ class PayrunProcessingService
             'allowance_metadata'       => !empty($allowances['metadata']) ? json_encode($allowances['metadata']) : null,
             'advance_payout'           => round($advancePayouts['total'], 2),
             'advance_payout_metadata'  => !empty($advancePayouts['metadata']) ? json_encode($advancePayouts['metadata']) : null,
+            'nssf'              => $calc['nssf'],
+            'shif'              => $calc['shif'],
+            'housing_levy'      => $calc['housing_levy'],
+            'taxable_income'    => $calc['taxable_income'],
+            'tax_before_relief' => $calc['tax_before_relief'],
+            'personal_relief'   => $calc['personal_relief'],
+            'paye'              => $calc['paye'],
             'gross_pay'        => $calc['gross_pay'],
             'total_deductions' => $calc['total_deductions'],
             'net_pay'          => $calc['net_pay'],
@@ -533,7 +549,11 @@ class PayrunProcessingService
 
         // --- Insert payrun_deductions rows ---
         $this->insertStatutoryDeductions($detailId, $calc, $orgId);
-        $this->insertVoluntaryDeductions($detailId, $loanDeductions['items']);
+        $this->insertVoluntaryDeductions(
+            $detailId,
+            array_values(array_filter($loanDeductions['items'], fn($item) => $item['amount'] > 0))
+        );
+        LoanPolicy::savePlan((int) $detailId, $loanDeductions['items']);
         // Salary advance recovery: payrun_deductions + advance_repayments + advance update
         // + line processed + audit, all inside this employee's transaction.
         $advanceIntegration->apply($advanceDeductions, $detailId, $orgId, $payrun->id, $employeeId, $userId, $periodEnd);
@@ -833,45 +853,6 @@ class PayrunProcessingService
     // -------------------------------------------------------------------------
     // Deduction helpers
     // -------------------------------------------------------------------------
-
-    /**
-     * Loan repayment instalments due within the pay period.
-     * Returns ['total' => float, 'items' => [['config_id'=>, 'amount'=>], ...]]
-     */
-    private function getLoanInstalment(
-        int   $employeeId,
-        string $start,
-        string $end,
-        array  $configs
-    ): array {
-        $rows = DB::raw(
-            "SELECT l.config_id,
-                    oc.fixed_amount as instalment,
-                    oc.percentage   as instalment_pct,
-                    e.base_salary
-               FROM loans l
-               INNER JOIN organization_configs oc ON l.config_id = oc.id
-               INNER JOIN employees e ON e.id = l.employee_id
-              WHERE l.employee_id = :emp
-                AND l.status = 'approved'
-                AND l.start_date <= :end
-                AND (l.end_date IS NULL OR l.end_date >= :start)",
-            [':emp' => $employeeId, ':start' => $start, ':end' => $end]
-        );
-
-        $items = [];
-        $total = 0.0;
-
-        foreach ($rows as $row) {
-            $amount = $row->instalment !== null
-                ? (float) $row->instalment
-                : (float) $row->base_salary * ((float) $row->instalment_pct / 100);
-            $items[] = ['config_id' => $row->config_id, 'amount' => round($amount, 2)];
-            $total   += $amount;
-        }
-
-        return ['total' => $total, 'items' => $items];
-    }
 
     /**
      * @deprecated Superseded by AdvancePayrollIntegrationService (no longer called).

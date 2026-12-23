@@ -1272,6 +1272,7 @@ class PayrunController
                         'status'       => 'finalized',
                         'finalized_by' => $currentUser['id'],
                         'finalized_at' => $now,
+                        'payment_date' => $this->resolvePaymentDate((int) $org_id, $payrun),
                     ],
                     'id',
                     $payrun_id
@@ -1281,6 +1282,9 @@ class PayrunController
                 (new \App\Services\AdvanceService())->finalizeRecoveries((int) $org_id, (int) $payrun_id, (int) $currentUser['id']);
                 // Salary advances paid out through this payrun are now disbursed.
                 (new \App\Services\AdvanceService())->markPayoutsDisbursed((int) $org_id, (int) $payrun_id, (int) $currentUser['id']);
+                // Loan instalments planned in this payrun reduce the balances now.
+                $paidOn = DB::raw('SELECT payment_date FROM payruns WHERE id = :id', [':id' => $payrun_id])[0]->payment_date ?? date('Y-m-d');
+                \App\Services\LoanPolicy::applyRecoveries((int) $org_id, (int) $payrun_id, (int) $currentUser['id'], $paidOn);
 
                 // Off-cycle / adjustment runs (e.g. "March 2026 Adjustment 01") finalize
                 // standalone — they must NOT spawn a further "next month" draft payrun.
@@ -1366,15 +1370,13 @@ class PayrunController
                             $carriedIds = array_merge($carriedIds, $carryForwardMap[$emp->employee_id]['ids']);
                         }
 
-                        // Gross = basic + any carried-forward overtime (bonus/commission
-                        // reset to zero on a fresh draft, matching existing convention).
-                        // Consistent with pushToDraftPayrun(), carried-forward overtime is
-                        // added to gross but NOT separately retaxed here — it flows through
-                        // the org's normal PAYE-on-basic-salary convention like any other
-                        // overtime added to a draft payrun.
+                        // Carried-forward overtime is taxable, like any other overtime.
                         $grossPay = $basicSalary + $carryOvertime;
 
-                        $tax = calculateNetPay($basicSalary, $grossPay, $config);
+                        $tax = calculateNetPay(
+                            $basicSalary, $grossPay, $config,
+                            taxableOtherEarnings: (float) $carryOvertime
+                        );
 
                         DB::table('payrun_details')->insert([
                             'payrun_id'          => $nextPayrunId,
@@ -1637,5 +1639,30 @@ class PayrunController
         } catch (\Exception $e) {
             error_log("Failed to create audit log: " . $e->getMessage());
         }
+    }
+
+    /**
+     * Date the salaries are paid; it decides the P9 month.
+     * Order: payment_date in the request, today for adjustment runs,
+     * the organisation's default payday, the period end.
+     */
+    private function resolvePaymentDate(int $orgId, object $payrun): string
+    {
+        $body = json_decode(file_get_contents('php://input'), true) ?? [];
+        $given = $body['payment_date'] ?? null;
+        if (is_string($given) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $given)) {
+            return $given;
+        }
+        if (($payrun->payrun_type ?? '') === 'off_cycle') {
+            return date('Y-m-d');
+        }
+
+        $org = DB::raw("SELECT default_payday FROM organizations WHERE id = :id", [':id' => $orgId]);
+        $day = (int) ($org[0]->default_payday ?? 0);
+        $end = strtotime($payrun->pay_period_end);
+        if ($day < 1) {
+            return date('Y-m-d', $end);
+        }
+        return date('Y-m-', $end) . sprintf('%02d', min($day, (int) date('t', $end)));
     }
 }
