@@ -3,12 +3,11 @@
 
 namespace App\Middleware;
 
-use App\Services\DB;
-
 /**
  * P9AuthorizationMiddleware
  *
  * Role-based access control for P9 tax certificate endpoints.
+ * Which employee's P9 may be read is checked in P9Controller::canView().
  *
  * Access matrix:
  * ┌──────────────────────┬────────┬────────────┬──────────────┬──────────────────┬──────────────┐
@@ -67,7 +66,6 @@ class P9AuthorizationMiddleware
         // 3. Role-based routing
         // ------------------------------------------------------------------
         $role     = $user['user_type'];
-        $employee = AuthMiddleware::getCurrentEmployee();
         $uri      = $_SERVER['REQUEST_URI'] ?? '';
         $method   = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 
@@ -106,17 +104,6 @@ class P9AuthorizationMiddleware
                         code: 403
                     );
                 }
-                // For specific P9 form access, verify it belongs to their team
-                if ($this->isSpecificP9Request($request)) {
-                    if (!$this->isP9InManagerTeam($request['params']['id'] ?? null, $employee['id'] ?? null)) {
-                        return responseJson(
-                            success: false,
-                            data: null,
-                            message: 'Access denied: this P9 form does not belong to your team',
-                            code: 403
-                        );
-                    }
-                }
                 break;
 
             // Employees: read-only, own P9 only
@@ -128,17 +115,6 @@ class P9AuthorizationMiddleware
                         message: 'Employees cannot generate or modify P9 forms',
                         code: 403
                     );
-                }
-                // For specific P9 form access, verify ownership
-                if ($this->isSpecificP9Request($request)) {
-                    if (!$this->isOwnP9($request['params']['id'] ?? null, $employee['id'] ?? null)) {
-                        return responseJson(
-                            success: false,
-                            data: null,
-                            message: 'You can only access your own P9 forms',
-                            code: 403
-                        );
-                    }
                 }
                 break;
 
@@ -183,66 +159,5 @@ class P9AuthorizationMiddleware
         }
 
         return false;
-    }
-
-    /**
-     * Check if the request targets a specific P9 form (has numeric :id param).
-     */
-    private function isSpecificP9Request(array $request): bool
-    {
-        return isset($request['params']['id']) && is_numeric($request['params']['id']);
-    }
-
-    // -------------------------------------------------------------------------
-    // DB checks
-    // -------------------------------------------------------------------------
-
-    /**
-     * Does this P9 form belong to an employee in the manager's team?
-     */
-    private function isP9InManagerTeam($p9Id, $managerId): bool
-    {
-        if (!$p9Id || !$managerId) {
-            return false;
-        }
-
-        try {
-            $result = DB::raw(
-                "SELECT COUNT(*) AS cnt
-                 FROM p9_forms p9
-                 INNER JOIN employees e ON e.id = p9.employee_id
-                 WHERE p9.id        = :p9_id
-                   AND e.reports_to = :manager_id
-                   AND e.status     = 'active'",
-                [':p9_id' => $p9Id, ':manager_id' => $managerId]
-            );
-
-            return ((int)($result[0]->cnt ?? 0)) > 0;
-        } catch (\Exception $e) {
-            error_log('P9 manager team check error: ' . $e->getMessage());
-            return false;
-        }
-    }
-
-    /**
-     * Does this P9 form belong to the requesting employee?
-     */
-    private function isOwnP9($p9Id, $employeeId): bool
-    {
-        if (!$p9Id || !$employeeId) {
-            return false;
-        }
-
-        try {
-            $result = DB::raw(
-                "SELECT COUNT(*) AS cnt FROM p9_forms WHERE id = :p9_id AND employee_id = :emp_id",
-                [':p9_id' => $p9Id, ':emp_id' => $employeeId]
-            );
-
-            return ((int)($result[0]->cnt ?? 0)) > 0;
-        } catch (\Exception $e) {
-            error_log('P9 own check error: ' . $e->getMessage());
-            return false;
-        }
     }
 }
