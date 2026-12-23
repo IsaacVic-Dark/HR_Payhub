@@ -1,5 +1,6 @@
 "use client";
 
+import { LoanSettingsCard } from "./loan-settings-card";
 import { AmountInput } from "@/components/ui/amount-input";
 import { formatCurrency, setOrgCurrency } from "@/utils/currency";
 import { useUrlModal } from "@/hooks/use-url-modal";
@@ -1843,6 +1844,7 @@ export default function OrganizationConfigPage() {
                 {/* Right Content Area */}
                 <div className="flex-1">
                   <div className="pl-6">
+                    {activeSection === "loan" && <LoanSettingsCard />}
                     {activeSection === "profile" ? (
                       <ProfileSection
                         organization={organization}
