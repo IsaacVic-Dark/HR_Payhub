@@ -2,14 +2,14 @@
 
 import { formatCurrency } from "@/utils/currency";
 import React, { useState, useEffect, useCallback } from "react";
-import { Download, FileText, Filter } from "lucide-react";
+import { Download, Eye, FileText, Filter } from "lucide-react";
 import { payslipAPI, PayslipType, PayslipFilters } from "@/services/api/payslip";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, ColumnDef } from "@/components/table";
 import { RowActions } from "@/components/row-actions";
 import { useAuth } from "@/lib/AuthContext";
-import { generatePayslipPDF } from "@/app/(dashboard)/mypayslips/utils/payslip-pdf-generator";
+import { PayslipPreviewDialog, downloadPayslip } from "@/app/(dashboard)/payslips/components/payslip-preview-dialog";
 
 const EmployeePayslipTable: React.FC = () => {
   const { user } = useAuth();
@@ -17,6 +17,7 @@ const EmployeePayslipTable: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
+  const [previewPayslip, setPreviewPayslip] = useState<PayslipType | null>(null);
 
   // Filters
   const [showFilters, setShowFilters] = useState(false);
@@ -111,19 +112,10 @@ const EmployeePayslipTable: React.FC = () => {
   };
 
   const handleDownload = async (payslip: PayslipType) => {
+    if (!user?.organization_id) return;
     setDownloadingId(payslip.payslip_id);
-    try {
-      if (payslip.pdf_path) {
-        window.open(
-          `${process.env.NEXT_PUBLIC_BACKEND_API_URL}${payslip.pdf_path}`,
-          "_blank",
-        );
-        return;
-      }
-      generatePayslipPDF(payslip);
-    } finally {
-      setTimeout(() => setDownloadingId(null), 800);
-    }
+    await downloadPayslip(user.organization_id, payslip);
+    setDownloadingId(null);
   };
 
 
@@ -219,7 +211,8 @@ const EmployeePayslipTable: React.FC = () => {
           <RowActions
             layout="icons"
             actions={[
-              { key: "download", label: isDownloading ? "Preparing..." : "Download PDF", icon: Download, disabled: isDownloading, onClick: () => handleDownload(payslip) },
+              { key: "preview", label: "Preview PDF", icon: Eye, hidden: !payslip.pdf_path, onClick: () => setPreviewPayslip(payslip) },
+              { key: "download", label: isDownloading ? "Preparing..." : "Download PDF", icon: Download, hidden: !payslip.pdf_path, disabled: isDownloading, onClick: () => handleDownload(payslip) },
             ]}
           />
         );
@@ -368,6 +361,11 @@ const EmployeePayslipTable: React.FC = () => {
           }
         />
       </div>
+      <PayslipPreviewDialog
+        organizationId={user?.organization_id}
+        payslip={previewPayslip}
+        onClose={() => setPreviewPayslip(null)}
+      />
     </div>
   );
 };
