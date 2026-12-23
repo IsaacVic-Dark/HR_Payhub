@@ -19,6 +19,7 @@ interface PayslipViewDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   payslip: PayslipType | null;
+  onPreview: (payslip: PayslipType) => void;
 }
 
 
@@ -35,6 +36,7 @@ export function PayslipViewDrawer({
   open,
   onOpenChange,
   payslip,
+  onPreview,
 }: PayslipViewDrawerProps) {
   if (!payslip) return null;
 
@@ -196,6 +198,9 @@ export function PayslipViewDrawer({
         </div>
 
         <DrawerFooter className="border-t p-6">
+          {payslip.pdf_path && (
+            <Button onClick={() => onPreview(payslip)}>Preview PDF</Button>
+          )}
           <DrawerClose asChild>
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               Close

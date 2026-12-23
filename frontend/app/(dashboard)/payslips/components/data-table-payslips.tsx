@@ -3,7 +3,7 @@
 import { formatCurrency } from "@/utils/currency";
 import { useUrlDrawer } from "@/hooks/use-url-drawer";
 import React, { useState, useEffect, useCallback } from "react";
-import { Filter, Search, Eye, Send, SendHorizonal, Download } from "lucide-react";
+import { Filter, Search, FileText, Eye, Send, SendHorizonal, Download } from "lucide-react";
 import {
   payslipAPI,
   PayslipType,
@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { PayslipSendDialog } from "@/app/(dashboard)/payslips/components/payslip-send-dialog";
 import { PayslipViewDrawer } from "@/app/(dashboard)/payslips/components/payslip-view-drawer";
+import { PayslipPreviewDialog, downloadPayslip } from "@/app/(dashboard)/payslips/components/payslip-preview-dialog";
 import { toast } from "sonner";
 import { DataTable, ColumnDef } from "@/components/table";
 import { RowActions } from "@/components/row-actions";
@@ -69,6 +70,8 @@ const PayslipTable: React.FC = () => {
   const [selectedYear, setSelectedYear] = useState("");
 
   // Drawer
+  const [previewPayslip, setPreviewPayslip] = useState<PayslipType | null>(null);
+  const [generatingId, setGeneratingId] = useState<number | null>(null);
   const urlDrawer = useUrlDrawer<PayslipType>({
     rows: payslips,
     getId: (r) => r.payslip_id,
@@ -160,21 +163,23 @@ const PayslipTable: React.FC = () => {
     urlDrawer.show(payslip);
   };
 
-  const handleDownloadClick = async (payslip: PayslipType) => {
+  const handleDownloadClick = (payslip: PayslipType) => {
+    if (user?.organization_id) downloadPayslip(user.organization_id, payslip);
+  };
+
+  // Creates PDFs only for payslips in this payrun that don't have one yet
+  const handleGeneratePdfs = async (payrunId: number) => {
     if (!user?.organization_id) return;
-    const res = await payslipAPI.downloadPdf(user.organization_id, payslip.payslip_id);
-    if (!res.success || !res.blob) {
-      toast.error(res.error ?? "Could not download the payslip");
-      return;
+    setGeneratingId(payrunId);
+    const res = await payslipAPI.generatePayslips(user.organization_id, payrunId);
+    setGeneratingId(null);
+    const failed = res.data?.errors ?? [];
+    if (!res.success || failed.length) {
+      toast.error(failed[0] ?? res.error ?? "Could not generate the PDFs");
+    } else {
+      toast.success(`${res.data?.generated ?? 0} PDF(s) generated`);
     }
-    const url = URL.createObjectURL(res.blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${payslip.payslip_number}.pdf`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    fetchPayslips();
   };
 
   const handleSendClick = (payslip: PayslipType) => {
@@ -321,6 +326,7 @@ const PayslipTable: React.FC = () => {
           layout="menu"
           actions={[
             { key: "view", label: "View payslip", icon: Eye, onClick: () => handleViewClick(p) },
+            { key: "preview", label: "Preview PDF", icon: FileText, hidden: !p.pdf_path, onClick: () => setPreviewPayslip(p) },
             { key: "download", label: "Download PDF", icon: Download, hidden: !p.pdf_path, onClick: () => handleDownloadClick(p) },
             { key: "send", label: "Send payslip", icon: Send, hidden: p.status !== "generated", onClick: () => handleSendClick(p) },
           ]}
@@ -370,6 +376,23 @@ const PayslipTable: React.FC = () => {
                 <Filter className="w-4 h-4" />
                 Filters
               </button>
+
+              {/* One button per payrun on this page that has payslips without a PDF */}
+              {["admin", "payroll_manager", "payroll_officer"].includes(user.user_type) &&
+                uniquePayruns
+                  .filter((pr) => payslips.some((p) => p.payrun_id === pr.id && !p.pdf_path))
+                  .map((pr) => (
+                    <Button
+                      key={`pdf-${pr.id}`}
+                      variant="outline"
+                      disabled={generatingId !== null}
+                      onClick={() => handleGeneratePdfs(pr.id)}
+                      className="text-xs"
+                    >
+                      <FileText className="w-4 h-4" />
+                      {generatingId === pr.id ? "Generating…" : `Generate PDFs: ${pr.name}`}
+                    </Button>
+                  ))}
 
               {/* Bulk-send buttons — one per distinct payrun visible in current page */}
               {uniquePayruns.map((pr) => {
@@ -511,6 +534,16 @@ const PayslipTable: React.FC = () => {
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
         payslip={viewPayslip}
+        onPreview={(p) => {
+          // close the drawer first so it doesn't block the modal
+          setDrawerOpen(false);
+          setPreviewPayslip(p);
+        }}
+      />
+      <PayslipPreviewDialog
+        organizationId={user.organization_id}
+        payslip={previewPayslip}
+        onClose={() => setPreviewPayslip(null)}
       />
     </>
   );
