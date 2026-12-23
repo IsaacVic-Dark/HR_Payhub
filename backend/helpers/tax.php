@@ -225,11 +225,13 @@ function calculateNetPay(
         throw new \InvalidArgumentException('Basic salary must be greater than zero');
     }
 
-    // Statutory deductions — all based on basic salary per KRA rules.
-    // Reimbursements and allowances never touch NSSF/SHIF/Housing Levy, taxable or not.
+    // NSSF stays on basic salary. SHIF and Housing Levy are charged on gross
+    // cash pay: basic + taxable allowances + overtime/bonus/commission.
+    // Reimbursements, non-taxable allowances and advances are left out.
+    $grossForLevies = $basicSalary + $taxableAllowance + $taxableOtherEarnings;
     $nssf         = calculateNSSF($basicSalary, $config);
-    $shif         = calculateSHIF($basicSalary, $config);
-    $housingLevy  = $basicSalary * $config['housing_levy_rate'];
+    $shif         = calculateSHIF($grossForLevies, $config);
+    $housingLevy  = $grossForLevies * $config['housing_levy_rate'];
 
     // PAYE taxable income = basic − NSSF − SHIF − Housing Levy + taxable reimbursements
     // + taxable allowances (already net of their own exemption thresholds) + taxable
