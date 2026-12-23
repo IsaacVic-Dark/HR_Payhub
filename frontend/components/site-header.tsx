@@ -35,6 +35,7 @@ import { UserMenu } from "@/components/nav/user-menu";
 import { NotificationModal } from "@/components/NotificationModal";
 import { notificationService } from "@/services/api/notification";
 import { useAuth } from "@/lib/AuthContext";
+import { useLoanSettings } from "@/hooks/use-loan-settings";
 import { getPageTitle } from "@/lib/nav-config";
 
 // Quick-add menu. Roles match who can actually use each create form, so a user
@@ -135,8 +136,9 @@ export function SiteHeader() {
     fetchUnreadCount();
   };
 
+  const loansOff = useLoanSettings()?.enabled === false;
   const quickAddItems = QUICK_ADD_ITEMS.filter((item) =>
-    item.roles.includes(user?.user_type ?? ""),
+    item.roles.includes(user?.user_type ?? "") && !(loansOff && item.label === "New Loan"),
   );
 
   // Organizations still on their trial are the ones who can upgrade.
