@@ -135,7 +135,7 @@ interface UpdateEmployeeData {
   role?: string; 
   job_title_id?: number;
   department_id?: number;
-  reports_to?: number;
+  reports_to?: number | null;
   base_salary?: string;
   bank_account_number?: string;
   tax_id?: string;
