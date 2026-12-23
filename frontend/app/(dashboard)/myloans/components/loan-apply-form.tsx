@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { loanAPI, type MinimalLoanType } from "@/services/api/loan";
+import { useLoanSettings } from "@/hooks/use-loan-settings";
 
 interface LoanApplyFormProps {
   onSuccess: () => void;
@@ -23,6 +24,9 @@ export function LoanApplyForm({ onSuccess }: LoanApplyFormProps) {
   const [loading, setLoading]       = useState(false);
   const [typesLoading, setTypesLoading] = useState(true);
   const [selectedType, setSelectedType] = useState<MinimalLoanType | null>(null);
+
+  const maxMonthly = useLoanSettings()?.max_monthly_deduction;
+  const overLimit = (value: string) => maxMonthly != null && Number(value) > maxMonthly;
 
   const [form, setForm] = useState({
     config_id:         "",
@@ -50,6 +54,12 @@ export function LoanApplyForm({ onSuccess }: LoanApplyFormProps) {
     e.preventDefault();
     if (!form.config_id || !form.amount || !form.start_date) {
         toast.error("Loan type, amount, and start date are required.");      return;
+    }
+    if (!form.monthly_deduction || overLimit(form.monthly_deduction)) {
+      toast.error(maxMonthly != null
+        ? `Enter a monthly deduction of at most ${formatCurrency(maxMonthly)}.`
+        : "Enter a monthly deduction.");
+      return;
     }
     setLoading(true);
     const res = await loanAPI.applyLoan(orgId, employeeId, {
@@ -154,15 +164,20 @@ export function LoanApplyForm({ onSuccess }: LoanApplyFormProps) {
 
       {/* Monthly deduction */}
       <div className="space-y-1.5">
-        <Label htmlFor="apply_monthly">Preferred Monthly Deduction</Label>
+        <Label htmlFor="apply_monthly">Monthly Deduction <span className="text-red-500">*</span></Label>
         <AmountInput
           id="apply_monthly"
           min={1}
-          placeholder="Optional — leave blank to let payroll set this"
+          placeholder="e.g. 5000"
           value={form.monthly_deduction}
           onChange={(e) => setForm((f) => ({ ...f, monthly_deduction: e.target.value }))}
           disabled={loading}
         />
+        {maxMonthly != null && (
+          <p className={`text-xs ${overLimit(form.monthly_deduction) ? "text-red-600" : "text-muted-foreground"}`}>
+            Maximum allowed: {formatCurrency(maxMonthly)} a month
+          </p>
+        )}
       </div>
 
       {/* Purpose */}
@@ -179,7 +194,7 @@ export function LoanApplyForm({ onSuccess }: LoanApplyFormProps) {
         />
       </div>
 
-      <Button type="submit" className="w-full" disabled={loading || !form.config_id || !form.amount || !form.start_date}>
+      <Button type="submit" className="w-full" disabled={loading || !form.config_id || !form.amount || !form.start_date || !form.monthly_deduction || overLimit(form.monthly_deduction)}>
         {loading ? "Submitting…" : "Submit Application"}
       </Button>
     </form>

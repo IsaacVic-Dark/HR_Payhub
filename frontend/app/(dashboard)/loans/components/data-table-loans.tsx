@@ -1,5 +1,7 @@
 "use client";
 
+import { formatCurrency } from "@/utils/currency";
+import { useLoanSettings } from "@/hooks/use-loan-settings";
 import { AmountInput } from "@/components/ui/amount-input";
 import { formatCurrencyOrDash as fmtKES } from "@/utils/currency";
 import { useUrlModal } from "@/hooks/use-url-modal";
@@ -110,6 +112,10 @@ const LoanTable: React.FC = () => {
   const setDrawerOpen = urlDrawer.onOpenChange;
 
   // ── Create loan dialog ───────────────────────────────────────────────────────
+  // formData is declared below, so the chosen employee is mirrored here.
+  const [limitEmployee, setLimitEmployee] = useState<number | undefined>();
+  const loanSettings = useLoanSettings(limitEmployee);
+  const maxMonthly = limitEmployee ? loanSettings?.max_monthly_deduction : null;
   const createModal = useUrlModal("create");
   const createDialogOpen = createModal.open;
   const setCreateDialogOpen = createModal.onOpenChange;
@@ -342,6 +348,10 @@ const LoanTable: React.FC = () => {
     if (!formData.amount || isNaN(Number(formData.amount)) || Number(formData.amount) <= 0)
       errs.amount = "Enter a valid amount";
     if (!formData.start_date)  errs.start_date  = "Select a start date";
+    if (!formData.monthly_deduction || Number(formData.monthly_deduction) <= 0)
+      errs.monthly_deduction = "Enter a monthly deduction";
+    else if (maxMonthly != null && Number(formData.monthly_deduction) > maxMonthly)
+      errs.monthly_deduction = `Maximum allowed is ${formatCurrency(maxMonthly)}`;
     setFormErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -379,7 +389,7 @@ const LoanTable: React.FC = () => {
   const hasActiveFilters = searchTerm || selectedLoanType || selectedStatus || selectedMonth || selectedYear;
 
   // Only show "Create Loan" to privileged roles
-  const canCreateLoan = ["admin", "hr_manager", "payroll_manager"].includes(userType);
+  const canCreateLoan = ["admin", "hr_manager", "payroll_manager"].includes(userType) && loanSettings?.enabled !== false;
 
   // Opened by the header "+" quick-add menu (?new=1)
   useEffect(() => {
@@ -615,7 +625,7 @@ const LoanTable: React.FC = () => {
             <label className="text-sm font-medium text-gray-700">Employee <span className="text-red-500">*</span></label>
             <Select
               value={formData.employee_id ? String(formData.employee_id) : ""}
-              onValueChange={(v) => { setFormData((f) => ({ ...f, employee_id: Number(v) })); setFormErrors((e) => ({ ...e, employee_id: "" })); }}
+              onValueChange={(v) => { setFormData((f) => ({ ...f, employee_id: Number(v) })); setLimitEmployee(Number(v)); setFormErrors((e) => ({ ...e, employee_id: "" })); }}
               disabled={createLoading || loadingEmployees}
             >
               <SelectTrigger className={cn("w-full", formErrors.employee_id && "border-red-500")}>
@@ -691,8 +701,10 @@ const LoanTable: React.FC = () => {
               <input type="number" min="0" step="0.01" value={formData.interest_rate} onChange={(e) => setFormData((f) => ({ ...f, interest_rate: e.target.value }))} placeholder="e.g. 10" disabled={createLoading} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-gray-700">Monthly Deduction <span className="text-gray-400 text-xs">(optional)</span></label>
+              <label className="text-sm font-medium text-gray-700">Monthly Deduction <span className="text-red-500">*</span></label>
               <AmountInput min={0} value={formData.monthly_deduction} onChange={(e) => setFormData((f) => ({ ...f, monthly_deduction: e.target.value }))} placeholder="e.g. 5000" disabled={createLoading} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              {maxMonthly != null && <p className="text-xs text-gray-500">Maximum allowed: {formatCurrency(maxMonthly)}</p>}
+              {formErrors.monthly_deduction && <p className="text-xs text-red-500">{formErrors.monthly_deduction}</p>}
             </div>
           </div>
 

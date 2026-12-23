@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Services\DB;
+use App\Services\LoanPolicy;
 use App\Services\Mailer; // expects Mailer::send(to, subject, body)
 
 /**
@@ -696,6 +697,11 @@ class LoanController
             }
             $employee = $employeeRows[0];
 
+            $policy = LoanPolicy::settings($orgId);
+            if (!$policy['enabled']) {
+                return responseJson(success: false, data: null, message: "Loans are not offered by your organisation", code: 403);
+            }
+
             $data = json_decode(file_get_contents('php://input'), true);
 
             foreach (['config_id', 'amount', 'start_date'] as $f) {
@@ -716,9 +722,14 @@ class LoanController
             }
 
             // --- Step 2: System Validation ---
+            $problem = LoanPolicy::check($empId, (float) ($data['monthly_deduction'] ?? 0), $policy['max_percent']);
+            if ($problem) {
+                return responseJson(success: false, data: ['max_monthly_deduction' => $problem['max']], message: $problem['message'], code: 422);
+            }
+
             $validation = $this->runSystemValidation($employee, $config, $amount);
 
-            $interestRate     = $data['interest_rate']     ?? $config->percentage;
+            $interestRate     = $config->percentage;
             $monthlyDeduction = $data['monthly_deduction'] ?? null;
 
             if (!$validation['passed']) {
@@ -730,6 +741,8 @@ class LoanController
                     'amount'                  => $amount,
                     'interest_rate'           => $interestRate !== null ? (float) $interestRate : null,
                     'monthly_deduction'       => $monthlyDeduction !== null ? (float) $monthlyDeduction : null,
+                    'max_deduction_percent' => $policy['max_percent'],
+                    'interest_method' => 'reducing',
                     'balance_remaining'       => $amount,
                     'total_repaid'            => 0.00,
                     'start_date'              => $data['start_date'],
@@ -764,6 +777,8 @@ class LoanController
                 'amount'           => $amount,
                 'interest_rate'    => $interestRate !== null ? (float) $interestRate : null,
                 'monthly_deduction'=> $monthlyDeduction !== null ? (float) $monthlyDeduction : null,
+                'max_deduction_percent' => $policy['max_percent'],
+                'interest_method' => 'reducing',
                 'balance_remaining'=> $amount,
                 'total_repaid'     => 0.00,
                 'start_date'       => $data['start_date'],
@@ -813,6 +828,11 @@ class LoanController
     public function store(int $orgId): mixed
     {
         try {
+            $policy = LoanPolicy::settings($orgId);
+            if (!$policy['enabled']) {
+                return responseJson(success: false, data: null, message: "Loans are switched off in company settings", code: 403);
+            }
+
             $data = json_decode(file_get_contents('php://input'), true);
 
             foreach (['employee_id', 'config_id', 'amount', 'start_date'] as $f) {
@@ -840,6 +860,11 @@ class LoanController
                 return responseJson(success: false, data: null, message: "Loan amount must be greater than zero", code: 400);
             }
 
+            $problem = LoanPolicy::check((int) $data['employee_id'], (float) ($data['monthly_deduction'] ?? 0), $policy['max_percent']);
+            if ($problem) {
+                return responseJson(success: false, data: ['max_monthly_deduction' => $problem['max']], message: $problem['message'], code: 422);
+            }
+
             $validation = $this->runSystemValidation($employee, $config, $amount);
 
             $interestRate     = $data['interest_rate']     ?? $config->percentage;
@@ -853,6 +878,8 @@ class LoanController
                     'amount'                  => $amount,
                     'interest_rate'           => $interestRate !== null ? (float) $interestRate : null,
                     'monthly_deduction'       => $monthlyDeduction !== null ? (float) $monthlyDeduction : null,
+                    'max_deduction_percent' => $policy['max_percent'],
+                    'interest_method' => 'reducing',
                     'balance_remaining'       => $amount,
                     'total_repaid'            => 0.00,
                     'start_date'              => $data['start_date'],
@@ -881,6 +908,8 @@ class LoanController
                 'amount'           => $amount,
                 'interest_rate'    => $interestRate !== null ? (float) $interestRate : null,
                 'monthly_deduction'=> $monthlyDeduction !== null ? (float) $monthlyDeduction : null,
+                'max_deduction_percent' => $policy['max_percent'],
+                'interest_method' => 'reducing',
                 'balance_remaining'=> $amount,
                 'total_repaid'     => 0.00,
                 'start_date'       => $data['start_date'],
@@ -1389,6 +1418,14 @@ class LoanController
                 );
             }
 
+            $problem = LoanPolicy::check(
+                (int) $loan->employee_id, (float) ($data['monthly_deduction'] ?? $loan->monthly_deduction ?? 0),
+                (float) ($loan->max_deduction_percent ?? LoanPolicy::LEGAL_MAX_PERCENT), $loanId
+            );
+            if ($problem) {
+                return responseJson(success: false, data: ['max_monthly_deduction' => $problem['max']], message: $problem['message'], code: 422);
+            }
+
             $now = date('Y-m-d H:i:s');
 
             $updateData = [
@@ -1449,6 +1486,10 @@ class LoanController
     public function submitAppeal(int $orgId, int $loanId): mixed
     {
         try {
+            if (!LoanPolicy::settings($orgId)['enabled']) {
+                return responseJson(success: false, data: null, message: "Loans are switched off", code: 403);
+            }
+
             $currentUser     = \App\Middleware\AuthMiddleware::getCurrentUser();
             $currentEmployee = \App\Middleware\AuthMiddleware::getCurrentEmployee();
 
@@ -1667,6 +1708,14 @@ class LoanController
                 );
             }
 
+            $problem = LoanPolicy::check(
+                (int) $loan->employee_id, (float) ($loan->monthly_deduction ?? 0),
+                (float) ($loan->max_deduction_percent ?? LoanPolicy::LEGAL_MAX_PERCENT), $loanId
+            );
+            if ($problem) {
+                return responseJson(success: false, data: ['max_monthly_deduction' => $problem['max']], message: $problem['message'], code: 422);
+            }
+
             $now = date('Y-m-d H:i:s');
 
             DB::table('loans')->update([
@@ -1811,6 +1860,16 @@ class LoanController
                 return responseJson(success: false, data: null, message: "No fields to update", code: 400);
             }
 
+            if (isset($updateData['monthly_deduction'])) {
+                $problem = LoanPolicy::check(
+                    (int) $loan->employee_id, (float) ($updateData['monthly_deduction']),
+                    (float) ($loan->max_deduction_percent ?? LoanPolicy::LEGAL_MAX_PERCENT), $loanId
+                );
+                if ($problem) {
+                    return responseJson(success: false, data: ['max_monthly_deduction' => $problem['max']], message: $problem['message'], code: 422);
+                }
+            }
+
             DB::table('loans')->update($updateData, 'id', $loanId);
 
             return responseJson(success: true, data: null, message: "Loan updated successfully");
@@ -1918,6 +1977,7 @@ class LoanController
             $loanUpdate = [
                 'balance_remaining' => $newBalance,
                 'total_repaid'      => $newRepaid,
+                'arrears'           => max(0.0, round((float) $loan->arrears - $repaymentAmount, 2)),
             ];
             if ($isFullyPaid) $loanUpdate['status'] = 'repaid';
 
@@ -2144,6 +2204,73 @@ class LoanController
             );
         } catch (\Exception $e) {
             return responseJson(success: false, data: null, message: "Failed to fetch loan types: " . $e->getMessage(), code: 500);
+        }
+    }
+
+    // =========================================================================
+    // PUBLIC — LOAN SETTINGS
+    // =========================================================================
+
+    /** GET /organizations/{org_id}/loan-settings[?employee_id=] */
+    public function getSettings(int $orgId): mixed
+    {
+        try {
+            $user = \App\Middleware\AuthMiddleware::getCurrentUser();
+            if (!$user || (int) $user['organization_id'] !== $orgId) {
+                return responseJson(success: false, data: null, message: "Access denied", code: 403);
+            }
+            $me = (int) (\App\Middleware\AuthMiddleware::getCurrentEmployee()['id'] ?? 0);
+            $asked = (int) ($_GET['employee_id'] ?? 0);
+            $privileged = in_array($user['user_type'], ['admin', 'hr_manager', 'payroll_manager']);
+            $employeeId = $privileged && $asked ? $asked : $me;
+
+            if ($asked && $privileged) {
+                $own = DB::raw('SELECT id FROM employees WHERE id = :e AND organization_id = :o', [':e' => $asked, ':o' => $orgId]);
+                if (empty($own)) {
+                    return responseJson(success: false, data: null, message: "Employee not found", code: 404);
+                }
+            }
+
+            $settings = LoanPolicy::settings($orgId);
+            $owes = DB::raw(
+                "SELECT COUNT(*) AS c FROM loans WHERE employee_id = :e AND status IN ('approved','active') AND balance_remaining > 0",
+                [':e' => $me]
+            );
+
+            return responseJson(success: true, data: $settings + [
+                'has_outstanding'       => (int) ($owes[0]->c ?? 0) > 0,
+                'max_monthly_deduction' => $employeeId ? LoanPolicy::maxInstalment($employeeId, $settings['max_percent']) : null,
+            ], message: "Loan settings", code: 200);
+        } catch (\Exception $e) {
+            error_log("Loan settings error: " . $e->getMessage());
+            return responseJson(success: false, data: null, message: "Failed to load loan settings", code: 500);
+        }
+    }
+
+    /** PUT /organizations/{org_id}/loan-settings — admin only. */
+    public function updateSettings(int $orgId): mixed
+    {
+        try {
+            $user = \App\Middleware\AuthMiddleware::getCurrentUser();
+            if (!$user || $user['user_type'] !== 'admin' || (int) $user['organization_id'] !== $orgId) {
+                return responseJson(success: false, data: null, message: "Only the organisation admin can change loan settings", code: 403);
+            }
+
+            $data = json_decode(file_get_contents('php://input'), true) ?? [];
+            $percent = (float) ($data['max_percent'] ?? 0);
+            if (!isset($data['enabled']) || $percent < 1 || $percent > LoanPolicy::LEGAL_MAX_PERCENT) {
+                return responseJson(success: false, data: null, message: "Threshold must be between 1 and 50 percent", code: 400);
+            }
+
+            DB::table('organizations')->update([
+                'loans_enabled'              => $data['enabled'] ? 1 : 0,
+                'loan_max_deduction_percent' => $percent,
+            ], 'id', $orgId);
+
+            return responseJson(success: true, data: LoanPolicy::settings($orgId), message: "Loan settings saved", code: 200);
+        } catch (\Exception $e) {
+            error_log("Loan settings update error: " . $e->getMessage());
+            return responseJson(success: false, data: null, message: "Failed to save loan settings", code: 500);
         }
     }
 }

@@ -17,11 +17,13 @@ import MyLoansTable from "@/app/(dashboard)/myloans/components/my-loans-table";
 import { LoanApplyForm } from "@/app/(dashboard)/myloans/components/loan-apply-form";
 import { loanAPI, LoanType, IN_PROGRESS_STATUSES } from "@/services/api/loan";
 import { useAuth } from "@/lib/AuthContext";
+import { useLoanSettings } from "@/hooks/use-loan-settings";
 
 export default function MyLoansPage() {
   const { user } = useAuth();
   const orgId = user?.organization_id ?? 0;
   const employeeId = user?.employee?.id ?? 0;
+  const canApply = useLoanSettings()?.enabled === true;
 
   console.log("This is user data:", user);
 
@@ -110,13 +112,15 @@ export default function MyLoansPage() {
           <div className="space-y-1">
             <h1 className="text-2xl font-medium">My Loans</h1>
             <p className="text-sm text-muted-foreground">
-              View your loan applications, track approval progress, and apply for a new loan.
+              View your loan applications, and track approval progress.
             </p>
           </div>
-          <Button onClick={() => setApplyOpen(true)} className="flex items-center gap-1.5 shrink-0">
-            <Plus className="w-4 h-4" />
-            Apply for Loan
-          </Button>
+          {canApply && (
+            <Button onClick={() => setApplyOpen(true)} className="flex items-center gap-1.5 shrink-0">
+              <Plus className="w-4 h-4" />
+              Apply for Loan
+            </Button>
+          )}
         </div>
 
         <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
@@ -126,7 +130,7 @@ export default function MyLoansPage() {
       </div>
 
       {/* Apply for Loan dialog */}
-      <Dialog open={applyOpen} onOpenChange={setApplyOpen}>
+      <Dialog open={applyOpen && canApply} onOpenChange={setApplyOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Apply for a Loan</DialogTitle>
