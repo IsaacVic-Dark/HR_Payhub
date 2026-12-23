@@ -99,6 +99,8 @@ CREATE TABLE IF NOT EXISTS `organizations` (
   `updated_at`                TIMESTAMP     NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `domain`                    VARCHAR(100)  DEFAULT NULL,
 
+  `loans_enabled` tinyint(1) NOT NULL DEFAULT '1',
+  `loan_max_deduction_percent` decimal(5,2) NOT NULL DEFAULT '50.00',
   PRIMARY KEY (`id`),
   KEY `idx_org_kra_pin` (`kra_pin`),
   KEY `idx_org_county_id` (`county_id`),
@@ -835,6 +837,9 @@ CREATE TABLE IF NOT EXISTS `loans` (
   `created_at`  TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at`  TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
  
+  `arrears` decimal(15,2) NOT NULL DEFAULT '0.00',
+  `max_deduction_percent` decimal(5,2) DEFAULT NULL,
+  `interest_method` varchar(20) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_loans_org`                 (`organization_id`),
   KEY `idx_loans_employee`            (`employee_id`),
@@ -863,6 +868,21 @@ CREATE TABLE IF NOT EXISTS `loans` (
 -- -----------------------------------------------------------------------------
 -- 2. loan_repayments  — track individual repayments / deductions
 -- -----------------------------------------------------------------------------
+
+-- Planned by payroll processing, applied to the loan when the payrun is finalized.
+CREATE TABLE IF NOT EXISTS `loan_deductions` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `payrun_detail_id` int NOT NULL,
+  `loan_id` int NOT NULL,
+  `amount` decimal(15,2) NOT NULL,
+  `interest` decimal(15,2) NOT NULL DEFAULT 0.00,
+  `shortfall` decimal(15,2) NOT NULL DEFAULT 0.00,
+  `applied_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_detail_loan` (`payrun_detail_id`,`loan_id`),
+  CONSTRAINT `ld_detail_fk` FOREIGN KEY (`payrun_detail_id`) REFERENCES `payrun_details` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ld_loan_fk` FOREIGN KEY (`loan_id`) REFERENCES `loans` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS `loan_repayments` (
     `id`              INT           NOT NULL AUTO_INCREMENT,
@@ -1064,6 +1084,7 @@ CREATE TABLE IF NOT EXISTS `payruns` (
   `payrun_name` varchar(100) NOT NULL,
   `pay_period_start` date NOT NULL,
   `pay_period_end` date NOT NULL,
+  `payment_date` date DEFAULT NULL COMMENT 'Decides the P9 month; NULL falls back to pay_period_end',
   `pay_frequency` enum('weekly','bi-weekly','monthly') DEFAULT 'monthly',
   `payrun_type` enum('regular','off_cycle') NOT NULL DEFAULT 'regular' COMMENT 'off_cycle = an adjustment run created to pay overtime that landed in an already-locked period',
   `parent_payrun_id` int DEFAULT NULL COMMENT 'For off_cycle runs: the original (finalized) payrun this adjustment belongs to',
@@ -1206,7 +1227,8 @@ CREATE TABLE p9forms (
     `pdfpath` VARCHAR(500),
     `status` ENUM('generated','sent','filed') DEFAULT 'generated',
     `generatedat` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    -- Reserved for the future P9 template renderer (not used yet)
+    `version` INT NOT NULL DEFAULT 1,
+    -- P9 document template used when the form was generated
     `template_id` INT UNSIGNED NULL,
     `template_version_id` INT UNSIGNED NULL,
     FOREIGN KEY (organizationid) REFERENCES organizations(id) ON DELETE CASCADE,
@@ -1217,6 +1239,19 @@ CREATE TABLE p9forms (
     KEY `idx_p9forms_template` (`template_id`),
     KEY `idx_p9forms_template_version` (`template_version_id`)
 );
+
+-- Dumping structure for table payhub.p9form_versions
+CREATE TABLE IF NOT EXISTS `p9form_versions` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `p9form_id` int NOT NULL,
+  `version` int NOT NULL,
+  `status` varchar(20) NOT NULL,
+  `snapshot` json NOT NULL,
+  `archived_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_p9_version` (`p9form_id`,`version`),
+  CONSTRAINT `fk_p9_version` FOREIGN KEY (`p9form_id`) REFERENCES `p9forms` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 
 -- Dumping structure for table payhub.per_diems
