@@ -537,6 +537,17 @@ Router::get('api/v1/organizations/{org_id}/p9-forms', P9Controller::class . '@in
 // GET /api/v1/organizations/{org_id}/p9-forms/{id}
 // Returns header + decoded monthly_data breakdown.
 // Roles: all authenticated (employees own only, dept managers team only — enforced by middleware)
+// Live or saved P9A card: ?employee_id=&year=[&version=]. Keep above /{id}.
+Router::get('api/v1/organizations/{org_id}/p9-forms/preview', P9Controller::class . '@preview', [
+    'AuthMiddleware',
+    'P9AuthorizationMiddleware',
+]);
+
+Router::get('api/v1/organizations/{org_id}/p9-forms/pdf', P9Controller::class . '@pdf', [
+    'AuthMiddleware',
+    'P9AuthorizationMiddleware',
+]);
+
 Router::get('api/v1/organizations/{org_id}/p9-forms/{id}', P9Controller::class . '@show', [
     'AuthMiddleware',
     'P9AuthorizationMiddleware',
@@ -1997,3 +2008,7 @@ Router::get('api/v1/organizations/{org_id}/templates/{id}/versions/{version_id}'
     ['AuthMiddleware', ['admin', 'payroll_manager', 'payroll_officer']],
     'DocumentTemplateAuthorizationMiddleware',
 ]);
+
+// Loan settings: everyone signed in may read; the controller limits writing to admins.
+Router::get('api/v1/organizations/{org_id}/loan-settings', LoanController::class . '@getSettings', ['AuthMiddleware']);
+Router::put('api/v1/organizations/{org_id}/loan-settings', LoanController::class . '@updateSettings', ['AuthMiddleware']);
