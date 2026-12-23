@@ -414,7 +414,39 @@ const REJECTED_STATUSES: LoanStatus[] = [
 
 // ─── API class ─────────────────────────────────────────────────────────────────
 
+export interface LoanSettings {
+  enabled: boolean;
+  max_percent: number;
+  has_outstanding: boolean;
+  max_monthly_deduction: number | null;
+}
+
 class LoanAPI {
+  async getLoanSettings(organizationId: number, employeeId?: number): Promise<ApiResponse<LoanSettings>> {
+    try {
+      const query = employeeId ? `?employee_id=${employeeId}` : "";
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_BACKEND_API_URL}/organizations/${organizationId}/loan-settings${query}`,
+        { credentials: "include", headers: this.getAuthHeaders() },
+      );
+      return this.handleResponse<LoanSettings>(response);
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : "Failed to load loan settings" };
+    }
+  }
+
+  async updateLoanSettings(organizationId: number, body: { enabled: boolean; max_percent: number }): Promise<ApiResponse<LoanSettings>> {
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_BACKEND_API_URL}/organizations/${organizationId}/loan-settings`,
+        { method: "PUT", credentials: "include", headers: this.getAuthHeaders(), body: JSON.stringify(body) },
+      );
+      return this.handleResponse<LoanSettings>(response);
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : "Failed to save loan settings" };
+    }
+  }
+
   private async handleResponse<T>(response: Response): Promise<ApiResponse<T>> {
     try {
       const data = await response.json();
