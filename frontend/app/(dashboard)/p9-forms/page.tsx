@@ -12,7 +12,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { Button } from "@/components/ui/button";
 import { FileText, Filter, Download, Send, CheckCircle, Eye, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { P9FormViewDrawer } from "@/app/(dashboard)/p9-forms/components/p9form-view-drawer";
+import { P9PreviewModal } from "@/components/p9/p9-preview-modal";
 import { P9FormGenerateModal } from "@/app/(dashboard)/p9-forms/components/p9form-generate-modal";
 import {formatCurrency} from "@/utils/currency";
 
@@ -40,7 +40,7 @@ export default function P9FormsPage() {
     rowsReady: !loading,
     enabled: !!user?.organization_id,
     fetchById: async (id) => {
-      const r = await p9FormAPI.getP9FormById(user!.organization_id, Number(id)); return r.success ? ((r.data as unknown as P9FormType) ?? null) : null;
+      const r = await p9FormAPI.getP9FormById(user!.organization_id, Number(id)); return r.success ? ((r.data as any)?.p9_form ?? null) : null;
     },
   });
   const drawerOpen = urlDrawer.open;
@@ -74,7 +74,7 @@ export default function P9FormsPage() {
         department_id: selectedDepartment ? parseInt(selectedDepartment) : undefined,
       };
 
-      const response = await p9FormAPI.getP9Forms(user.organization_id);
+      const response = await p9FormAPI.getP9Forms(user.organization_id, apiFilters);
 
       console.log("P9 Forms API response:", response);
 
@@ -285,13 +285,10 @@ export default function P9FormsPage() {
   };
 
   const handleDownloadPdf = async (p9Form: P9FormType) => {
-    if (!p9Form.pdfpath) {
-      toast.error("No PDF available for this P9 form");
-      return;
-    }
-
-    // Open PDF in new tab or trigger download
-    window.open(p9Form.pdfpath, '_blank');
+    if (!user?.organization_id) return;
+    const row = p9Form as any;
+    const ok = await p9FormAPI.downloadP9Pdf(user.organization_id, row.employeeid, row.year);
+    if (!ok) toast.error("Could not download the PDF");
   };
 
   const handleBulkSend = async () => {
@@ -397,8 +394,8 @@ export default function P9FormsPage() {
         <RowActions
           layout="menu"
           actions={[
-            { key: "view", label: "View details", icon: Eye, onClick: () => handleViewClick(p9Form) },
-            { key: "download", label: "Download PDF", icon: Download, hidden: !p9Form.pdfpath, onClick: () => handleDownloadPdf(p9Form) },
+            { key: "view", label: "Preview P9", icon: Eye, onClick: () => handleViewClick(p9Form) },
+            { key: "download", label: "Download PDF", icon: Download, onClick: () => handleDownloadPdf(p9Form) },
             { key: "send", label: "Mark as sent", icon: Send, hidden: p9Form.status !== "generated", onClick: () => handleSendP9(p9Form) },
             { key: "file", label: "Mark as filed", icon: CheckCircle, hidden: p9Form.status !== "sent", onClick: () => handleFileP9(p9Form) },
           ]}
@@ -543,13 +540,12 @@ export default function P9FormsPage() {
         </div>
       </div>
 
-      <P9FormViewDrawer
+      <P9PreviewModal
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
-        p9Form={viewP9Form}
-        onSend={handleSendP9}
-        onFile={handleFileP9}
-        onDownload={handleDownloadPdf}
+        organizationId={user?.organization_id}
+        employeeId={(viewP9Form as any)?.employeeid}
+        year={(viewP9Form as any)?.year}
       />
 
       <P9FormGenerateModal

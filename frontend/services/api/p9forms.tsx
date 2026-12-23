@@ -118,9 +118,65 @@ interface UpdatePdfPathBody {
   pdfpath: string;
 }
 
+export interface P9PayrunLine {
+  payrun_id: number; name: string; type: string; paid_on: string;
+  gross: number; nssf: number; shif: number; housing_levy: number; taxable: number; paye: number;
+}
+
+export interface P9Document {
+  card: {
+    year: number;
+    employee: { id: number; main_name: string; other_names: string };
+    months: { month: number; month_name: string; d: number; k: number; o: number; payruns: P9PayrunLine[] }[];
+    has_data: boolean;
+    warnings: string[];
+  };
+  html: string;
+  p9_form: { id: number; status: string; version: number } | null;
+  is_saved: boolean;
+  versions: { version: number; status: string }[];
+}
+
 // ── API class ─────────────────────────────────────────────────────────────────
 
 class P9FormAPI {
+  private p9Url(kind: "preview" | "pdf", orgId: number, employeeId: number, year: number, version?: number) {
+    const query = new URLSearchParams({ employee_id: String(employeeId), year: String(year) });
+    if (version) query.set("version", String(version));
+    return `${process.env.NEXT_PUBLIC_BACKEND_API_URL}/organizations/${orgId}/p9-forms/${kind}?${query}`;
+  }
+
+  async previewP9(orgId: number, employeeId: number, year: number, version?: number): Promise<ApiResponse<P9Document>> {
+    try {
+      const response = await fetch(this.p9Url("preview", orgId, employeeId, year, version), {
+        credentials: "include",
+        headers: this.getAuthHeaders(),
+      });
+      return this.handleResponse<P9Document>(response);
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : "Failed to load P9" };
+    }
+  }
+
+  async downloadP9Pdf(orgId: number, employeeId: number, year: number, version?: number): Promise<boolean> {
+    try {
+      const response = await fetch(this.p9Url("pdf", orgId, employeeId, year, version), {
+        credentials: "include",
+        headers: this.getAuthHeaders(),
+      });
+      if (!response.ok || !response.headers.get("content-type")?.includes("pdf")) return false;
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `P9-${year}-${employeeId}.pdf`;
+      link.click();
+      URL.revokeObjectURL(url);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   private async handleResponse<T>(response: Response): Promise<ApiResponse<T>> {
     try {
       const data = await response.json();

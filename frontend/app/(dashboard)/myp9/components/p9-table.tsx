@@ -2,14 +2,16 @@
 
 import { formatCurrency } from "@/utils/currency";
 import React, { useState, useEffect, useCallback } from "react";
-import { Download, FileText } from "lucide-react";
+import { Download, Eye, FileText } from "lucide-react";
 import { p9API, P9FormType } from "@/services/api/p9";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, ColumnDef } from "@/components/table";
 import { RowActions } from "@/components/row-actions";
 import { useAuth } from "@/lib/AuthContext";
-import { generateP9PDF } from "@/app/(dashboard)/myp9/utils/p9-pdf-generator";
+import { p9FormAPI } from "@/services/api/p9forms";
+import { P9PreviewModal } from "@/components/p9/p9-preview-modal";
+import { toast } from "sonner";
 
 const P9Table: React.FC = () => {
   const { user } = useAuth();
@@ -17,6 +19,7 @@ const P9Table: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
+  const [previewYear, setPreviewYear] = useState<number | undefined>();
 
   const fetchP9Forms = useCallback(async () => {
     if (!user?.organization_id || !user?.employee?.id) {
@@ -55,28 +58,12 @@ const P9Table: React.FC = () => {
   }, [fetchP9Forms, user?.organization_id, user?.employee?.id]);
 
   const handleDownload = async (form: P9FormType) => {
+    if (!user?.organization_id || !user?.employee?.id) return;
     setDownloadingId(form.id);
-    try {
-      if (form.pdfpath) {
-        window.open(form.pdfpath, "_blank");
-        return;
-      }
-      const employeeName = user?.employee
-        ? [
-            user.employee.firstname,
-            user.employee.middlename,
-            user.employee.surname,
-          ]
-            .filter(Boolean)
-            .join(" ")
-        : undefined;
-
-      generateP9PDF(form, employeeName);
-    } finally {
-      setTimeout(() => setDownloadingId(null), 800);
-    }
+    const ok = await p9FormAPI.downloadP9Pdf(user.organization_id, user.employee.id, form.year);
+    if (!ok) toast.error("Could not download the PDF");
+    setDownloadingId(null);
   };
-
 
   const getStatusBadge = (status: string) => {
     const config: Record<string, string> = {
@@ -170,6 +157,7 @@ const P9Table: React.FC = () => {
           <RowActions
             layout="icons"
             actions={[
+              { key: "preview", label: "Preview P9", icon: Eye, onClick: () => setPreviewYear(row.year) },
               { key: "download", label: isDownloading ? "Preparing..." : "Download PDF", icon: Download, disabled: isDownloading, onClick: () => handleDownload(row) },
             ]}
           />
@@ -187,6 +175,10 @@ const P9Table: React.FC = () => {
             Your annual tax deduction cards issued by the employer
           </p>
         </div>
+        <Button variant="outline" size="sm" onClick={() => setPreviewYear(new Date().getFullYear())}>
+          <Eye className="mr-2 h-4 w-4" />
+          Preview {new Date().getFullYear()}
+        </Button>
       </div>
 
       <div className="p-4">
@@ -198,6 +190,13 @@ const P9Table: React.FC = () => {
           emptyMessage="No P9 forms found"
         />
       </div>
+      <P9PreviewModal
+        open={previewYear !== undefined}
+        onOpenChange={(value) => !value && setPreviewYear(undefined)}
+        organizationId={user?.organization_id}
+        employeeId={user?.employee?.id}
+        year={previewYear}
+      />
     </div>
   );
 };

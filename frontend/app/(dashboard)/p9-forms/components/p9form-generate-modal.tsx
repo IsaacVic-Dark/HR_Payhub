@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { employeeAPI } from "@/services/api/employee";
+import { P9PreviewModal } from "@/components/p9/p9-preview-modal";
 import {
   Dialog,
   DialogContent,
@@ -29,6 +31,17 @@ export function P9FormGenerateModal({
   const [loading, setLoading] = useState(false);
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [regenerate, setRegenerate] = useState(false);
+  const [employees, setEmployees] = useState<any[]>([]);
+  const [employeeId, setEmployeeId] = useState<number | undefined>();
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open || !user?.organization_id) return;
+    employeeAPI.getEmployees(user.organization_id).then((res) => {
+      const data = res.data as any;
+      setEmployees(Array.isArray(data) ? data : data?.employees ?? []);
+    });
+  }, [open, user?.organization_id]);
 
   const handleGenerate = async () => {
     if (!user?.organization_id) return;
@@ -39,10 +52,13 @@ export function P9FormGenerateModal({
       const response = await p9FormAPI.generateP9Forms(user.organization_id, {
         year: selectedYear,
         regenerate,
+        employee_ids: employeeId ? [employeeId] : undefined,
       });
 
       if (response.success) {
-        toast.success("P9 forms generated successfully");
+        const result = response.data as any;
+        toast.success(response.message || "P9 forms generated");
+        if (result?.skipped?.length) toast.info(`${result.skipped.length} skipped. ${result.skipped[0].reason}`);
         onSuccess();
         onOpenChange(false);
       } else {
@@ -55,7 +71,7 @@ export function P9FormGenerateModal({
     }
   };
 
-  const years = [2024, 2025, 2026];
+  const years = [0, 1, 2].map((i) => new Date().getFullYear() - i);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -83,6 +99,28 @@ export function P9FormGenerateModal({
               </select>
             </div>
 
+            <div>
+              <label htmlFor="p9-employee" className="block text-sm font-medium text-gray-700 mb-1">
+                Employee
+              </label>
+              <div className="flex gap-2">
+                <select
+                  id="p9-employee"
+                  value={employeeId ?? ""}
+                  onChange={(e) => setEmployeeId(e.target.value ? Number(e.target.value) : undefined)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
+                >
+                  <option value="">All employees</option>
+                  {employees.map((emp) => (
+                    <option key={emp.id} value={emp.id}>{emp.firstname} {emp.surname}</option>
+                  ))}
+                </select>
+                <Button variant="outline" disabled={!employeeId} onClick={() => setPreviewOpen(true)}>
+                  Preview
+                </Button>
+              </div>
+            </div>
+
             <div className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -97,9 +135,10 @@ export function P9FormGenerateModal({
             </div>
 
             <p className="text-xs text-gray-500 bg-blue-50 p-3 rounded-md">
-              This will generate P9 forms for all active employees based on finalized
-              payrun data from {selectedYear}. Existing generated forms will be
-              {regenerate ? " overwritten." : " skipped."}
+              Uses finalized payruns paid in {selectedYear}.
+              {regenerate
+                ? " Existing forms are updated; sent or filed forms with changes get a new version."
+                : " Employees who already have a form are skipped."}
             </p>
           </div>
         </div>
@@ -128,6 +167,13 @@ export function P9FormGenerateModal({
           </Button>
         </DialogFooter>
       </DialogContent>
+      <P9PreviewModal
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        organizationId={user?.organization_id}
+        employeeId={employeeId}
+        year={selectedYear}
+      />
     </Dialog>
   );
 }
