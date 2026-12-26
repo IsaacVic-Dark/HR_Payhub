@@ -1027,6 +1027,7 @@ class PayrunProcessingService
                 'payrun_detail_id' => $detailId,
                 'config_id'        => $item['config_id'],
                 'amount'           => $item['amount'],
+                'label'            => $item['label'] ?? null,
             ]);
         }
     }
