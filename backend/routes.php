@@ -17,6 +17,7 @@ use App\Controllers\DepartmentController;
 use App\Controllers\JobTitleController;
 use App\Controllers\PayslipController;
 use App\Controllers\LoanController;
+use App\Controllers\CheckoffLoanController;
 use App\Controllers\P9Controller;
 use App\Controllers\SubscriptionController;
 use App\Controllers\RegistrationController;
@@ -960,6 +961,22 @@ Router::get('api/v1/organizations/{org_id}/loan-types', LoanController::class . 
 // ?status=pending|approved|rejected|repaid &config_id= &employee_id= &month= &year= &page= &per_page=
 // Visibility: admin/hr/finance/payroll → full org; dept_manager/hr_officer → team only; employee → own only
 Router::get('api/v1/organizations/{org_id}/loans', LoanController::class . '@index', [
+    'AuthMiddleware',
+    'LoanAuthorizationMiddleware',
+]);
+
+// Check-off loans (bank / SACCO). Registered before the {loan_id} routes.
+Router::post('api/v1/organizations/{org_id}/loans/check-off', CheckoffLoanController::class . '@store', [
+    ['AuthMiddleware', ['admin', 'hr_manager', 'employee']],
+    'LoanAuthorizationMiddleware',
+]);
+foreach (['approve', 'reject', 'update', 'stop'] as $checkoffAction) {
+    Router::post("api/v1/organizations/{org_id}/loans/{loan_id}/check-off/{$checkoffAction}", CheckoffLoanController::class . "@{$checkoffAction}", [
+        ['AuthMiddleware', ['admin']],
+        'LoanAuthorizationMiddleware',
+    ]);
+}
+Router::get('api/v1/organizations/{org_id}/loans/{loan_id}/check-off/form', CheckoffLoanController::class . '@form', [
     'AuthMiddleware',
     'LoanAuthorizationMiddleware',
 ]);
