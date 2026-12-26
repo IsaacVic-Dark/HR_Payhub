@@ -416,7 +416,7 @@ class PayrunDetailController
                     payrun_deductions.id,
                     payrun_deductions.config_id,
                     payrun_deductions.amount,
-                    organization_configs.name         AS config_name,
+                    COALESCE(payrun_deductions.label, organization_configs.name) AS config_name,
                     organization_configs.config_type   AS config_type
                  FROM payrun_deductions
                  INNER JOIN organization_configs
