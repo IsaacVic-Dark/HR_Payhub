@@ -1,7 +1,6 @@
 "use client";
 
 import { usePermissions } from "@/hooks/usePermissions";
-import { useLoanSettings } from "@/hooks/use-loan-settings";
 import { useAuth } from "@/lib/AuthContext";
 import {
   CORE_NAV,
@@ -32,13 +31,10 @@ export function useVisibleNav(): VisibleNav {
   const { canAccessPage, userRole } = usePermissions();
   const { user } = useAuth();
 
-  // My Loans disappears when loans are off, unless the employee still owes one.
-  const loans = useLoanSettings();
-  const hideMyLoans = !!loans && !loans.enabled && !loans.has_outstanding;
+  // My Loans always shows: check-off loans stay available when employer loans are off.
 
   const hasAccess = (item: { roles: string[]; url: string }) => {
     if (!userRole) return false;
-    if (item.url === "/myloans" && hideMyLoans) return false;
     if (item.roles.includes(userRole)) return true;
     return canAccessPage(item.url);
   };
