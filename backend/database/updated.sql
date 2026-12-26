@@ -2642,3 +2642,18 @@ UPDATE `document_templates` t
   JOIN `document_template_versions` v ON v.`template_id` = t.`id` AND v.`version` = 1
    SET t.`active_version_id` = v.`id`
  WHERE t.`status` = 'active' AND t.`active_version_id` IS NULL;
+-- Check-off loans (2026-12-26)
+ALTER TABLE `loans`
+  ADD COLUMN `loan_source` ENUM('employer','check_off') NOT NULL DEFAULT 'employer',
+  ADD COLUMN `lender_name` VARCHAR(120) DEFAULT NULL,
+  ADD COLUMN `lender_loan_number` VARCHAR(60) DEFAULT NULL,
+  ADD COLUMN `instalment_count` INT DEFAULT NULL,
+  ADD COLUMN `form_path` VARCHAR(255) DEFAULT NULL,
+  ADD COLUMN `change_reason` TEXT DEFAULT NULL,
+  ADD COLUMN `changed_by` INT DEFAULT NULL,
+  ADD COLUMN `changed_at` TIMESTAMP NULL DEFAULT NULL,
+  MODIFY COLUMN `status` ENUM('pending','validated','system_rejected','manager_approved','manager_rejected',
+    'hr_approved','hr_rejected','compliance_review','finance_approved','finance_rejected',
+    'approved','active','rejected','repaid','appealed','stopped') NOT NULL DEFAULT 'pending';
+
+ALTER TABLE `payrun_deductions` ADD COLUMN `label` VARCHAR(255) DEFAULT NULL;
