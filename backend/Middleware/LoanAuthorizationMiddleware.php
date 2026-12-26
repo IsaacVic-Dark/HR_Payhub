@@ -316,7 +316,8 @@ class LoanAuthorizationMiddleware
 
         if (!$isAppealSubmit && $method !== 'GET') {
             // Allow POST to /employees/{id}/loans (the application route)
-            $isLoanApplication = preg_match('#/employees/\d+/loans$#', $uri) && $method === 'POST';
+            $isLoanApplication = $method === 'POST'
+                && preg_match('#/(employees/\d+/loans|loans/check-off)/?(\?|$)#', $uri);
             if (!$isLoanApplication) {
                 return false;
             }

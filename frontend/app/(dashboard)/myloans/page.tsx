@@ -23,7 +23,8 @@ export default function MyLoansPage() {
   const { user } = useAuth();
   const orgId = user?.organization_id ?? 0;
   const employeeId = user?.employee?.id ?? 0;
-  const canApply = useLoanSettings()?.enabled === true;
+  // Check-off applications stay open when employer loans are switched off.
+  const canApply = useLoanSettings() !== null;
 
   console.log("This is user data:", user);
 
@@ -131,12 +132,11 @@ export default function MyLoansPage() {
 
       {/* Apply for Loan dialog */}
       <Dialog open={applyOpen && canApply} onOpenChange={setApplyOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Apply for a Loan</DialogTitle>
             <DialogDescription>
-              Submit your loan application for review. It will be checked automatically, then
-              routed to your line manager for approval.
+              Employer loans go to your line manager for approval. Check-off loans go to an admin.
             </DialogDescription>
           </DialogHeader>
           <LoanApplyForm onSuccess={handleApplySuccess} />

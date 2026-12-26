@@ -81,6 +81,12 @@ class LoanController
 
             l.created_at,       l.updated_at,
 
+            l.loan_source, l.lender_name, l.lender_loan_number, l.instalment_count,
+            l.change_reason, l.arrears, l.interest_method,
+            (l.form_path IS NOT NULL) AS has_form,
+            (SELECT MAX(lr.repayment_date) FROM loan_repayments lr
+              WHERE lr.loan_id = l.id AND lr.method = 'payroll_deduction') AS last_deducted_on,
+
             -- Employee info
             emp.firstname               AS employee_firstname,
             emp.middlename              AS employee_middlename,
@@ -170,6 +176,13 @@ class LoanController
         $loan->balance_remaining = $loan->balance_remaining !== null ? (float) $loan->balance_remaining : null;
         $loan->total_repaid      = (float) $loan->total_repaid;
 
+        $loan->has_form = (bool) $loan->has_form;
+        if ($loan->loan_source === 'check_off') {
+            $loan->loan_type['name'] = "Check-off: {$loan->lender_name} ({$loan->lender_loan_number})";
+        }
+        [$loan->months_remaining, $loan->payoff_month] = $this->projectPayoff($loan);
+        unset($loan->arrears, $loan->interest_method, $loan->last_deducted_on);
+
         // Remove flat fields
         unset(
             $loan->employee_firstname, $loan->employee_middlename, $loan->employee_surname,
@@ -181,6 +194,41 @@ class LoanController
         );
 
         return $loan;
+    }
+
+    /**
+     * Months left if every instalment is deducted in full.
+     *
+     * @return array{0: ?int, 1: ?string} [months, payoff month as YYYY-MM]
+     */
+    private function projectPayoff(object $loan): array
+    {
+        $balance = (float) $loan->balance_remaining;
+        $monthly = (float) $loan->monthly_deduction;
+        if ($loan->status === 'repaid') return [0, null];
+        if (!in_array($loan->status, ['approved', 'active']) || $balance <= 0 || $monthly <= 0) {
+            return [null, null];
+        }
+
+        $rate    = $loan->interest_method === 'reducing' ? (float) $loan->interest_rate / 1200 : 0.0;
+        $arrears = (float) $loan->arrears;
+        $months  = 0;
+        while ($balance > 0.004 && $months < 600) {
+            $interest = round($balance * $rate, 2);
+            $due      = min($monthly + $arrears, $balance + $interest);
+            if ($due <= $interest) return [null, null]; // never clears
+            $balance  = round($balance + $interest - $due, 2);
+            $arrears  = 0.0;
+            $months++;
+        }
+        if ($balance > 0.004) return [null, null];
+
+        $next = new \DateTime(max(date('Y-m-01'), substr($loan->start_date, 0, 7) . '-01'));
+        if ($loan->last_deducted_on && substr($loan->last_deducted_on, 0, 7) >= $next->format('Y-m')) {
+            $next->modify('+1 month');
+        }
+
+        return [$months, $next->modify('+' . ($months - 1) . ' months')->format('Y-m')];
     }
 
     // =========================================================================
@@ -263,6 +311,7 @@ class LoanController
                AND config_type = 'loan'
                AND is_active = 1
                AND status = 'approved'
+               AND (settings IS NULL OR JSON_EXTRACT(settings, '$.check_off') IS NULL)
              LIMIT 1",
             [':id' => $configId, ':org_id' => $orgId]
         );
@@ -533,7 +582,7 @@ class LoanController
                 'manager_approved','manager_rejected',
                 'hr_approved','hr_rejected','compliance_review',
                 'finance_approved','finance_rejected',
-                'approved','active','rejected','repaid','appealed',
+                'approved','active','rejected','repaid','appealed','stopped',
             ];
 
             $status     = $_GET['status']      ?? null;
@@ -567,6 +616,17 @@ class LoanController
                 foreach ($ids as $i => $empId) $params[":team_$i"] = $empId;
             }
 
+            // Every word typed must appear in the employee's name or staff number.
+            $words = preg_split('/\s+/', trim($_GET['name'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);
+            foreach (array_slice($words, 0, 5) as $i => $word) {
+                $where[] = "CONCAT_WS(' ', emp.firstname, NULLIF(emp.middlename, ''), emp.surname, emp.employee_number) LIKE :f_name{$i}";
+                $params[":f_name{$i}"] = '%' . addcslashes($word, '%_\\') . '%';
+            }
+
+            $source = $_GET['source'] ?? null;
+            if (in_array($source, ['employer', 'check_off'], true)) {
+                $where[] = "l.loan_source = :f_source"; $params[':f_source'] = $source;
+            }
             if ($status)     { $where[] = "l.status = :f_status";    $params[':f_status']  = $status; }
             if ($configId)   { $where[] = "l.config_id = :f_cfg";    $params[':f_cfg']     = (int) $configId; }
             if ($employeeId && !isset($filters['employee_id'])) {
@@ -579,10 +639,7 @@ class LoanController
 
             $total = DB::raw("SELECT COUNT(*) as total FROM loans l {$this->loanJoins()} $whereClause", $params)[0]->total ?? 0;
 
-            if ((int) $total === 0) {
-                return responseJson(success: false, data: null, message: "No loans found", code: 404);
-            }
-
+            // No matches is a normal result: fall through and return an empty list.
             $stats = DB::raw(
                 "SELECT COUNT(*) AS total_loans,
                     SUM(CASE WHEN l.status IN ('pending','validated','manager_approved','hr_approved','finance_approved') THEN 1 ELSE 0 END) AS in_progress_count,
@@ -1500,6 +1557,9 @@ class LoanController
             $validation = $this->getLoanWithValidation($loanId, $orgId);
             if (!$validation['success']) return $validation['data'];
             $loan = $validation['data'];
+            if ($loan->loan_source === 'check_off') {
+                return responseJson(success: false, data: null, message: "Use the check-off actions for this loan", code: 400);
+            }
 
             // Only the loan owner can appeal
             if ((int) $loan->employee_id !== (int) $currentEmployee['id']) {
@@ -1698,6 +1758,9 @@ class LoanController
             $validation = $this->getLoanWithValidation($loanId, $orgId);
             if (!$validation['success']) return $validation['data'];
             $loan = $validation['data'];
+            if ($loan->loan_source === 'check_off') {
+                return responseJson(success: false, data: null, message: "Use the check-off actions for this loan", code: 400);
+            }
 
             $terminalStatuses = ['approved', 'active', 'repaid', 'rejected'];
             if (in_array($loan->status, $terminalStatuses)) {
@@ -1769,6 +1832,9 @@ class LoanController
             $validation = $this->getLoanWithValidation($loanId, $orgId);
             if (!$validation['success']) return $validation['data'];
             $loan = $validation['data'];
+            if ($loan->loan_source === 'check_off') {
+                return responseJson(success: false, data: null, message: "Use the check-off actions for this loan", code: 400);
+            }
 
             $terminalStatuses = ['approved', 'active', 'repaid', 'rejected'];
             if (in_array($loan->status, $terminalStatuses)) {
@@ -1822,6 +1888,9 @@ class LoanController
             $validation = $this->getLoanWithValidation($loanId, $orgId);
             if (!$validation['success']) return $validation['data'];
             $loan = $validation['data'];
+            if ($loan->loan_source === 'check_off') {
+                return responseJson(success: false, data: null, message: "Use the check-off actions for this loan", code: 400);
+            }
 
             if (!in_array($loan->status, ['pending', 'validated'])) {
                 return responseJson(
@@ -1888,6 +1957,9 @@ class LoanController
             $validation = $this->getLoanWithValidation($loanId, $orgId);
             if (!$validation['success']) return $validation['data'];
             $loan = $validation['data'];
+            if ($loan->loan_source === 'check_off') {
+                return responseJson(success: false, data: null, message: "Use the check-off actions for this loan", code: 400);
+            }
 
             if (!in_array($loan->status, ['pending', 'validated'])) {
                 return responseJson(
@@ -2192,6 +2264,7 @@ class LoanController
                    AND config_type = 'loan'
                    AND is_active = 1
                    AND status = 'approved'
+                   AND (settings IS NULL OR JSON_EXTRACT(settings, '$.check_off') IS NULL)
                  ORDER BY name ASC",
                 [':org_id' => $orgId]
             );
@@ -2233,13 +2306,14 @@ class LoanController
 
             $settings = LoanPolicy::settings($orgId);
             $owes = DB::raw(
-                "SELECT COUNT(*) AS c FROM loans WHERE employee_id = :e AND status IN ('approved','active') AND balance_remaining > 0",
+                "SELECT COUNT(*) AS c FROM loans WHERE employee_id = :e AND status IN ('approved','active') AND balance_remaining > 0 AND loan_source = 'employer'",
                 [':e' => $me]
             );
 
             return responseJson(success: true, data: $settings + [
                 'has_outstanding'       => (int) ($owes[0]->c ?? 0) > 0,
                 'max_monthly_deduction' => $employeeId ? LoanPolicy::maxInstalment($employeeId, $settings['max_percent']) : null,
+                'max_checkoff_deduction' => $employeeId ? LoanPolicy::maxInstalment($employeeId, $settings['max_percent'], null, true) : null,
             ], message: "Loan settings", code: 200);
         } catch (\Exception $e) {
             error_log("Loan settings error: " . $e->getMessage());

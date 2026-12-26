@@ -27,7 +27,8 @@ type LoanStatus =
   | "active"
   | "rejected"
   | "repaid"
-  | "appealed";
+  | "appealed"
+  | "stopped";
 
 // ─── Core loan record ──────────────────────────────────────────────────────
 
@@ -47,6 +48,15 @@ type LoanType = {
   end_date: string | null;
   purpose: string | null;
   status: LoanStatus;
+
+  loan_source: "employer" | "check_off";
+  lender_name: string | null;
+  lender_loan_number: string | null;
+  instalment_count: number | null;
+  change_reason: string | null;
+  has_form: boolean;
+  months_remaining: number | null;
+  payoff_month: string | null; // YYYY-MM
 
   // Rejection reasons
   rejection_reason: string | null;
@@ -176,6 +186,7 @@ interface EmployeeLoansResponseData {
 interface LoanFilters {
   status?: string;
   config_id?: string;
+  source?: string;
   employee_id?: string;
   name?: string;
   month?: string;
@@ -292,11 +303,17 @@ type WorkflowAction =
   | "delete";
 
 function getAvailableActions(
-  loan: Pick<LoanType, "status" | "loan_id">,
+  loan: Pick<LoanType, "status" | "loan_id" | "loan_source">,
   userType: string
 ): WorkflowAction[] {
   const { status } = loan;
   const actions: WorkflowAction[] = [];
+
+  // Check-off loans have their own approve / edit / stop actions.
+  if (loan.loan_source === "check_off") {
+    const canRepay = ["admin", "finance_manager", "payroll_manager", "payroll_officer"].includes(userType);
+    return canRepay && status === "approved" ? ["repayment"] : actions;
+  }
 
   switch (userType) {
     case "admin":
@@ -392,6 +409,7 @@ const STATUS_CONFIG: Record<LoanStatus, { label: string; color: string }> = {
   rejected: { label: "Rejected", color: "bg-red-100 text-red-800" },
   repaid: { label: "Fully Repaid", color: "bg-gray-100 text-gray-600" },
   appealed: { label: "Under Appeal", color: "bg-orange-100 text-orange-800" },
+  stopped: { label: "Stopped", color: "bg-gray-100 text-gray-600" },
 };
 
 /** Statuses where the loan is in an active approval pipeline */
@@ -419,6 +437,7 @@ export interface LoanSettings {
   max_percent: number;
   has_outstanding: boolean;
   max_monthly_deduction: number | null;
+  max_checkoff_deduction: number | null;
 }
 
 class LoanAPI {
@@ -492,6 +511,7 @@ class LoanAPI {
     if (filters.status) {
       params.append("status", filters.status);
     }
+    if (filters.source) params.append("source", filters.source);
     if (filters.config_id) {
       params.append("config_id", filters.config_id);
     }

@@ -74,33 +74,53 @@ class LoanPolicy
     }
 
     /** Largest monthly instalment a new (or the given) loan may have; null without payroll data. */
-    public static function maxInstalment(int $employeeId, float $percent, ?int $excludeLoanId = null): ?float
+    public static function maxInstalment(int $employeeId, float $percent, ?int $excludeLoanId = null, bool $checkOff = false): ?float
     {
         $pay = self::currentPay($employeeId);
         if (!$pay) return null;
 
-        $params = [':emp' => $employeeId];
+        $committed = fn(string $source) => self::committed($employeeId, $source, $excludeLoanId);
+
+        if ($checkOff) {
+            return max(0.0, round(self::room($pay['wages'], $pay['net'], $percent) - $committed('check_off'), 2));
+        }
+
+        // Check-off comes out first, so the employer limit is worked out on what is left.
+        $room = self::room($pay['wages'], $pay['net'] - $committed('check_off'), $percent);
+
+        return max(0.0, round($room - $committed('employer'), 2));
+    }
+
+    private static function committed(int $employeeId, string $source, ?int $excludeLoanId): float
+    {
+        $params = [':emp' => $employeeId, ':source' => $source];
         $exclude = '';
         if ($excludeLoanId) {
             $exclude = ' AND id <> :loan';
             $params[':loan'] = $excludeLoanId;
         }
-        $committed = (float) (DB::raw(
+
+        return (float) (DB::raw(
             "SELECT COALESCE(SUM(monthly_deduction), 0) AS total FROM loans
-              WHERE employee_id = :emp AND status IN (" . self::OPEN_STATUSES . ")$exclude",
+              WHERE employee_id = :emp AND loan_source = :source
+                AND status IN (" . self::OPEN_STATUSES . ")$exclude",
             $params
         )[0]->total ?? 0);
+    }
 
-        return max(0.0, round(self::room($pay['wages'], $pay['net'], $percent) - $committed, 2));
+    /** Ceiling for check-off: the two-thirds rule only. */
+    public static function headroom(float $wages, float $net): float
+    {
+        return max(0.0, floor(min($net, $wages * 2 / 3 - ($wages - $net)) * 100) / 100);
     }
 
     /** Error message when the instalment is not allowed, otherwise null. */
-    public static function check(int $employeeId, float $monthly, float $percent, ?int $excludeLoanId = null): ?array
+    public static function check(int $employeeId, float $monthly, float $percent, ?int $excludeLoanId = null, bool $checkOff = false): ?array
     {
         if ($monthly <= 0) {
-            return ['message' => 'Enter a monthly deduction.', 'max' => self::maxInstalment($employeeId, $percent, $excludeLoanId)];
+            return ['message' => 'Enter a monthly deduction.', 'max' => self::maxInstalment($employeeId, $percent, $excludeLoanId, $checkOff)];
         }
-        $max = self::maxInstalment($employeeId, $percent, $excludeLoanId);
+        $max = self::maxInstalment($employeeId, $percent, $excludeLoanId, $checkOff);
         if ($max === null) {
             return ['message' => 'There is no payroll record for this employee yet, so affordability cannot be checked.', 'max' => null];
         }
@@ -116,23 +136,27 @@ class LoanPolicy
     // ── Payroll ──────────────────────────────────────────────────────────────
 
     /**
-     * Work out this payrun's loan deductions, oldest loan first.
-     * Each loan keeps the limit that applied when it was made.
+     * Check-off first (order of admin approval), capped by the two-thirds rule.
+     * Employer loans then take what is left (oldest first), each keeping the
+     * percentage that applied when it was made.
      */
     public static function plan(int $employeeId, string $periodEnd, float $wages, float $net): array
     {
         $loans = DB::raw(
             "SELECT id, config_id, monthly_deduction, balance_remaining, arrears,
-                    interest_rate, interest_method, max_deduction_percent
+                    interest_rate, interest_method, max_deduction_percent,
+                    loan_source, lender_name, lender_loan_number
                FROM loans
               WHERE employee_id = :emp AND status IN ('approved','active')
                 AND balance_remaining > 0 AND start_date <= :end
-              ORDER BY start_date, id",
+              ORDER BY (loan_source = 'check_off') DESC,
+                       IF(loan_source = 'check_off', approved_at, start_date), id",
             [':emp' => $employeeId, ':end' => $periodEnd]
         );
 
         $items = [];
-        $taken = 0.0;
+        $taken = 0.0;      // employer loans
+        $checkOff = 0.0;
         foreach ($loans as $loan) {
             $monthly = (float) ($loan->monthly_deduction ?? 0);
             if ($monthly <= 0) continue;
@@ -144,8 +168,13 @@ class LoanPolicy
             $due = min($monthly + (float) $loan->arrears, $balance + $interest);
 
             $percent = (float) ($loan->max_deduction_percent ?? self::LEGAL_MAX_PERCENT);
-            $amount = round(min($due, max(0.0, self::room($wages, $net, $percent) - $taken)), 2);
-            $taken += $amount;
+            $isCheckOff = $loan->loan_source === 'check_off';
+            $room = $isCheckOff
+                ? self::headroom($wages, $net) - $checkOff
+                : self::room($wages, $net - $checkOff, $percent) - $taken;
+            $amount = round(min($due, max(0.0, $room)), 2);
+            if ($isCheckOff) $checkOff += $amount;
+            else $taken += $amount;
 
             $items[] = [
                 'loan_id' => (int) $loan->id,
@@ -153,10 +182,11 @@ class LoanPolicy
                 'amount' => $amount,
                 'interest' => $interest,
                 'shortfall' => round($due - $amount, 2),
+                'label' => $isCheckOff ? "Check-off: {$loan->lender_name} ({$loan->lender_loan_number})" : null,
             ];
         }
 
-        return ['total' => round($taken, 2), 'items' => $items];
+        return ['total' => round($taken + $checkOff, 2), 'items' => $items];
     }
 
     public static function savePlan(int $detailId, array $items): void
@@ -177,7 +207,7 @@ class LoanPolicy
     public static function applyRecoveries(int $orgId, int $payrunId, int $userId, string $paidOn): void
     {
         $rows = DB::raw(
-            "SELECT ld.*, l.employee_id, l.balance_remaining, l.total_repaid
+            "SELECT ld.*, l.employee_id, l.balance_remaining, l.total_repaid, l.status
                FROM loan_deductions ld
                JOIN payrun_details pd ON pd.id = ld.payrun_detail_id
                JOIN loans l ON l.id = ld.loan_id
@@ -193,7 +223,7 @@ class LoanPolicy
                 'balance_remaining' => $balance,
                 'total_repaid' => round((float) $row->total_repaid + $amount, 2),
                 'arrears' => min($balance, (float) $row->shortfall),
-                'status' => $balance <= 0 ? 'repaid' : 'approved',
+                'status' => $balance <= 0 ? 'repaid' : ($row->status === 'stopped' ? 'stopped' : 'approved'),
             ], 'id', $row->loan_id);
 
             if ($amount > 0) {

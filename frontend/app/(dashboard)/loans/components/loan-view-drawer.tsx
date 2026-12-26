@@ -31,6 +31,9 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { useAuth } from "@/lib/AuthContext";
+import { checkoffAPI } from "@/services/api/checkoff";
 
 interface LoanViewDrawerProps {
   open: boolean;
@@ -157,6 +160,17 @@ function WorkflowTimeline({ steps }: { steps: TimelineStep[] }) {
 function buildSteps(loan: LoanType): TimelineStep[] {
   const s = loan.status;
 
+  if (loan.loan_source === "check_off") {
+    return [
+      { label: "Submitted", state: "done", timestamp: fmtDateTime(loan.created_at) },
+      {
+        label: "Admin approval",
+        state: s === "pending" ? "active" : s === "rejected" ? "rejected" : "done",
+        timestamp: fmtDateTime(loan.approved_at ?? loan.rejected_at),
+      },
+    ];
+  }
+
   const step1: TimelineStep = {
     label: "Application submitted",
     state:
@@ -272,8 +286,21 @@ function buildSteps(loan: LoanType): TimelineStep[] {
 
 // ─── Component ─────────────────────────────────────────────────────────────────
 
+const fmtMonth = (m: string) =>
+  new Date(`${m}-01T00:00:00`).toLocaleDateString("en-KE", { month: "short", year: "numeric" });
+
 export function LoanViewDrawer({ open, onOpenChange, loan }: LoanViewDrawerProps) {
+  const { user } = useAuth();
   if (!loan) return null;
+
+  const isCheckOff = loan.loan_source === "check_off";
+  // Check-off repays instalment x months, which includes the lender's interest.
+  const repayTotal = isCheckOff ? loan.total_repaid + (loan.balance_remaining ?? 0) : loan.amount;
+
+  const viewForm = async () => {
+    const ok = await checkoffAPI.openForm(user?.organization_id ?? 0, loan.loan_id);
+    if (!ok) toast.error("Could not open the form");
+  };
 
   const statusCfg =
     STATUS_CONFIG[loan.status as LoanStatus] ?? {
@@ -282,8 +309,8 @@ export function LoanViewDrawer({ open, onOpenChange, loan }: LoanViewDrawerProps
     };
 
   const repayPct =
-    loan.amount > 0
-      ? Math.min(100, Math.round((loan.total_repaid / loan.amount) * 100))
+    repayTotal > 0
+      ? Math.min(100, Math.round((loan.total_repaid / repayTotal) * 100))
       : 0;
 
   const isRejected = REJECTED_STATUSES.includes(loan.status as LoanStatus);
@@ -363,6 +390,14 @@ export function LoanViewDrawer({ open, onOpenChange, loan }: LoanViewDrawerProps
                     Monthly deduction: <span className="font-medium text-gray-700">{fmtKES(loan.monthly_deduction)}</span>
                   </p>
                 )}
+                {loan.months_remaining != null ? (
+                  <p className="text-sm font-medium text-gray-900">
+                    {loan.months_remaining} {loan.months_remaining === 1 ? "month" : "months"} left
+                    {loan.payoff_month && `, about ${fmtMonth(loan.payoff_month)}`}
+                  </p>
+                ) : (
+                  <p className="text-xs text-amber-700">The current deduction will not clear this loan.</p>
+                )}
               </div>
             </Section>
           )}
@@ -414,6 +449,24 @@ export function LoanViewDrawer({ open, onOpenChange, loan }: LoanViewDrawerProps
               )}
             </div>
           </Section>
+
+          {isCheckOff && (
+            <Section title="Check-off Details" icon={<Banknote className="h-4 w-4 text-gray-500" />}>
+              <div className="grid grid-cols-2 gap-3">
+                <InfoRow label="Lender" value={loan.lender_name} />
+                <InfoRow label="Loan number" value={loan.lender_loan_number} />
+                <InfoRow label="Monthly deduction" value={fmtKES(loan.monthly_deduction)} />
+                <InfoRow label="Number of months" value={loan.instalment_count ?? "—"} />
+                <InfoRow label="Total to deduct" value={fmtKES(repayTotal)} />
+                {loan.change_reason && <InfoRow label="Last change" value={loan.change_reason} />}
+              </div>
+              {loan.has_form && (
+                <Button variant="outline" size="sm" className="mt-3" onClick={viewForm}>
+                  View check-off form
+                </Button>
+              )}
+            </Section>
+          )}
 
           {/* Purpose */}
           {loan.purpose && (

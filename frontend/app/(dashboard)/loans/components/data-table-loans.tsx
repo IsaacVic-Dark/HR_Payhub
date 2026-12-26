@@ -23,6 +23,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { LoanActionDialog } from "@/app/(dashboard)/loans/components/loan-action-dialog";
 import { LoanViewDrawer } from "@/app/(dashboard)/loans/components/loan-view-drawer";
+import { CheckoffFields, LoanSourceSwitch, emptyCheckoff, checkoffError, checkoffFormData } from "@/app/(dashboard)/loans/components/checkoff-fields";
+import { CheckoffManageDialog, CHECKOFF_LABELS, type CheckoffAction } from "@/app/(dashboard)/loans/components/checkoff-manage-dialog";
+import { checkoffAPI } from "@/services/api/checkoff";
 import { toast } from "sonner";
 import { DataTable, ColumnDef } from "@/components/table";
 import { RowActions, actionIconFor, isDestructiveAction } from "@/components/row-actions";
@@ -120,6 +123,10 @@ const LoanTable: React.FC = () => {
   const createDialogOpen = createModal.open;
   const setCreateDialogOpen = createModal.onOpenChange;
   const [createLoading, setCreateLoading] = useState(false);
+  const [source, setSource] = useState<"employer" | "check_off">("employer");
+  const [checkoff, setCheckoff] = useState(emptyCheckoff);
+  const [sourceFilter, setSourceFilter] = useState("");
+  const [manage, setManage] = useState<{ loan: LoanType; action: CheckoffAction } | null>(null);
   const [employees, setEmployees] = useState<{ id: number; firstname: string; middlename?: string | null; surname: string }[]>([]);
   const [loadingEmployees, setLoadingEmployees] = useState(false);
   const [formData, setFormData] = useState({
@@ -148,6 +155,16 @@ const LoanTable: React.FC = () => {
 
   // ── Filters ─────────────────────────────────────────────────────────────────
   const [searchTerm, setSearchTerm] = useState("");
+  // Sent to the server once typing pauses.
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchTerm.trim());
+      setFilters((f) => (f.page === 1 ? f : { ...f, page: 1 }));
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
   const [selectedLoanType, setSelectedLoanType] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("");
   const [selectedMonth, setSelectedMonth] = useState("");
@@ -187,6 +204,8 @@ const LoanTable: React.FC = () => {
     if (!createDialogOpen) {
       setFormData({ employee_id: 0, config_id: 0, amount: "", start_date: "", end_date: "", interest_rate: "", monthly_deduction: "", purpose: "" });
       setFormErrors({});
+      setCheckoff(emptyCheckoff);
+      setSource("employer");
     }
   }, [createDialogOpen]);
 
@@ -210,8 +229,9 @@ const LoanTable: React.FC = () => {
       setError(null);
       const res = await loanAPI.getLoans(user.organization_id, {
         ...filters,
-        name: searchTerm || undefined,
+        name: search || undefined,
         config_id: selectedLoanType || undefined,
+        source: sourceFilter || undefined,
         status: selectedStatus || undefined,
         month: selectedMonth || undefined,
         year: selectedYear || undefined,
@@ -234,7 +254,7 @@ const LoanTable: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [filters, searchTerm, selectedLoanType, selectedStatus, selectedMonth, selectedYear, user?.organization_id]);
+  }, [filters, search, selectedLoanType, selectedStatus, selectedMonth, selectedYear, user?.organization_id, sourceFilter]);
 
   useEffect(() => { if (user?.organization_id) fetchLoans(); }, [fetchLoans]);
 
@@ -356,7 +376,20 @@ const LoanTable: React.FC = () => {
     return Object.keys(errs).length === 0;
   };
 
+  const createCheckoff = async () => {
+    const problem = !formData.employee_id ? "Select an employee" : checkoffError(checkoff);
+    if (problem) return toast.error(problem);
+    setCreateLoading(true);
+    const res = await checkoffAPI.create(user!.organization_id!, checkoffFormData(checkoff, formData.employee_id));
+    setCreateLoading(false);
+    if (!res.success) return toast.error(res.message);
+    toast.success(res.message);
+    setCreateDialogOpen(false);
+    fetchLoans();
+  };
+
   const handleCreateLoan = async () => {
+    if (activeSource === "check_off") return void createCheckoff();
     if (!validateCreate() || !user?.organization_id) return;
     setCreateLoading(true);
     const res = await loanAPI.createLoan(user.organization_id, {
@@ -382,14 +415,18 @@ const LoanTable: React.FC = () => {
 
   const clearFilters = () => {
     setSearchTerm(""); setSelectedLoanType(""); setSelectedStatus("");
-    setSelectedMonth(""); setSelectedYear("");
+    setSelectedMonth(""); setSelectedYear(""); setSourceFilter("");
     setFilters({ page: 1, per_page: 10 });
   };
 
-  const hasActiveFilters = searchTerm || selectedLoanType || selectedStatus || selectedMonth || selectedYear;
+  const hasActiveFilters = searchTerm || selectedLoanType || selectedStatus || selectedMonth || selectedYear || sourceFilter;
 
   // Only show "Create Loan" to privileged roles
-  const canCreateLoan = ["admin", "hr_manager", "payroll_manager"].includes(userType) && loanSettings?.enabled !== false;
+  const canCreateLoan = ["admin", "hr_manager"].includes(userType) ||
+    (userType === "payroll_manager" && loanSettings?.enabled !== false);
+  const employerOn = loanSettings?.enabled !== false;
+  const canCheckoff = userType === "admin" || userType === "hr_manager";
+  const activeSource = !canCheckoff ? "employer" : employerOn ? source : "check_off";
 
   // Opened by the header "+" quick-add menu (?new=1)
   useEffect(() => {
@@ -467,6 +504,17 @@ const LoanTable: React.FC = () => {
                 variant: isDestructiveAction(action) ? ("destructive" as const) : ("default" as const),
                 onClick: () => openAction(loan, action),
               })),
+              ...(loan.loan_source === "check_off" && userType === "admin"
+                ? (loan.status === "pending" ? (["approve", "reject", "update"] as const)
+                    : loan.status === "approved" ? (["update", "stop"] as const) : []
+                  ).map((action) => ({
+                    key: `checkoff_${action}`,
+                    label: CHECKOFF_LABELS[action],
+                    icon: action === "approve" ? actionIconFor("approve") : action === "update" ? Eye : actionIconFor("reject"),
+                    variant: action === "reject" || action === "stop" ? ("destructive" as const) : ("default" as const),
+                    onClick: () => setManage({ loan, action }),
+                  }))
+                : []),
             ]}
           />
         );
@@ -524,7 +572,19 @@ const LoanTable: React.FC = () => {
           {/* Filters */}
           {showFilters && (
             <div className="mb-5 p-4 bg-gray-50 rounded-lg border border-gray-200">
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+              <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Source</label>
+                  <select
+                    value={sourceFilter}
+                    onChange={(e) => { setSourceFilter(e.target.value); setFilters((f) => ({ ...f, page: 1 })); }}
+                    className="w-full px-2 py-1.5 border border-gray-200 rounded-lg text-xs bg-white"
+                  >
+                    <option value="">All</option>
+                    <option value="employer">Employer loans</option>
+                    <option value="check_off">Check-off loans</option>
+                  </select>
+                </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">Loan Type</label>
                   <select
@@ -641,6 +701,12 @@ const LoanTable: React.FC = () => {
             {formErrors.employee_id && <p className="text-xs text-red-500">{formErrors.employee_id}</p>}
           </div>
 
+          {employerOn && canCheckoff && <LoanSourceSwitch value={source} onChange={setSource} />}
+
+          {activeSource === "check_off" ? (
+            <CheckoffFields value={checkoff} onChange={setCheckoff} />
+          ) : (
+            <>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label className="text-sm font-medium text-gray-700">Loan Type <span className="text-red-500">*</span></label>
@@ -712,6 +778,8 @@ const LoanTable: React.FC = () => {
             <label className="text-sm font-medium text-gray-700">Purpose <span className="text-gray-400 text-xs">(optional)</span></label>
             <textarea value={formData.purpose} onChange={(e) => setFormData((f) => ({ ...f, purpose: e.target.value }))} placeholder="Describe the purpose…" rows={2} disabled={createLoading} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" />
           </div>
+            </>
+          )}
         </div>
       </LoanActionDialog>
 
@@ -771,6 +839,17 @@ const LoanTable: React.FC = () => {
           </div>
         </div>
       </LoanActionDialog>
+
+      {manage && (
+        <CheckoffManageDialog
+          key={`${manage.loan.loan_id}-${manage.action}`}
+          orgId={user.organization_id!}
+          loan={manage.loan}
+          action={manage.action}
+          onClose={() => setManage(null)}
+          onDone={() => { setManage(null); fetchLoans(); }}
+        />
+      )}
 
       {/* View drawer */}
       <LoanViewDrawer open={drawerOpen} onOpenChange={setDrawerOpen} loan={viewLoan} />
