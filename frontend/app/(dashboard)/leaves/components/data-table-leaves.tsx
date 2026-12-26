@@ -152,7 +152,7 @@ const LeaveTable: React.FC = () => {
       const apiFilters: LeaveFilters = {
         ...filters,
         name: searchTerm || undefined,
-        leave_type: selectedLeaveType || undefined,
+        leave_type_id: selectedLeaveType || undefined,
         status: selectedStatus || undefined,
         month: selectedMonth || undefined,
         year: selectedYear || undefined,
@@ -513,15 +513,13 @@ const LeaveTable: React.FC = () => {
     {
       key: "employee",
       header: "Employee",
-      cell: (leave) =>
-        leave.employee_full_name ||
-        `${leave.employee_first_name} ${leave.employee_surname}`,
+      cell: (leave) => leave.employee?.full_name || "—",
     },
     {
       key: "leave_type",
       header: "Leave Type",
       cell: (leave) => (
-        <span className="capitalize">{leave.leave_type_name}</span>
+        <span className="capitalize">{leave.leave_type?.name ?? "—"}</span>
       ),
     },
     {
@@ -537,7 +535,7 @@ const LeaveTable: React.FC = () => {
     {
       key: "email",
       header: "Email",
-      cell: (leave) => leave.employee_email || "—",
+      cell: (leave) => leave.employee?.email || "—",
     },
         {
       key: "actions",
@@ -707,7 +705,7 @@ const LeaveTable: React.FC = () => {
             ? formatDateRange(selectedLeave.start_date, selectedLeave.end_date)
             : ""
         }
-        employeeName={selectedLeave ? selectedLeave.employee_full_name : ""}
+        employeeName={selectedLeave?.employee?.full_name ?? ""}
         onConfirm={handleConfirmAction}
         loading={actionLoading}
       />

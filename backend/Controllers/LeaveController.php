@@ -39,6 +39,7 @@ class LeaveController
         lt.requires_approval     AS leave_type_requires_approval,
 
         -- Employee details (raw — will be nested by formatLeave())
+        emp.employee_number,
         emp_users.email AS employee_email,
         CONCAT(
             emp.firstname, ' ',
@@ -103,6 +104,7 @@ class LeaveController
         $leave->employee = [
             'id'        => $leave->employee_id,
             'full_name' => trim($leave->employee_full_name),
+            'employee_number' => $leave->employee_number,
             'email'     => $leave->employee_email,
         ];
 
@@ -128,6 +130,7 @@ class LeaveController
             $leave->employee_id,
             $leave->employee_full_name,
             $leave->employee_email,
+            $leave->employee_number,
             $leave->approver_id,
             $leave->approver_full_name,
             $leave->approver_email,

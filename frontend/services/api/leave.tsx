@@ -1,56 +1,21 @@
-type LeaveType = {
-  leave_id: number;
-  employee_id: number;
-  first_name: string;
-  middle_name: string | null;
-  surname: string;
-  approver_id: number | null;
-  reliever_id: number | null;
-  leave_type_id: number;
-  leave_type_name: string;
-  leave_type_code: string;
-  leave_type_is_paid: number;
-  leave_type_requires_approval: number;
-  duration_days: string;
-  is_half_day: number;
-  half_day_period: string | null;
-  rejection_reason: string | null;
-  document_path: string | null;
-  approved_at: string | null;
-  rejected_at: string | null;
-  start_date: string;
-  end_date: string;
-  status: string;
-  reason: string | null;
-  created_at: string;
-  updated_at: string;
-  employee_email: string | null;
-  employee_first_name: string;
-  employee_middle_name: string | null;
-  employee_surname: string;
-  employee_full_name: string;
-  approver_email: string | null;
-  approver_first_name: string | null;
-  approver_middle_name: string | null;
-  approver_surname: string | null;
-  approver_full_name: string | null;
-  reliever_email: string | null;
-  reliever_first_name: string | null;
-  reliever_middle_name: string | null;
-  reliever_surname: string | null;
-  reliever_full_name: string | null;
+// Matches LeaveController::formatLeave() in the backend
+type LeavePerson = {
+  id: number;
+  full_name: string;
+  email: string | null;
 };
 
-type EmployeeLeaveType = {
+type LeaveType = {
   leave_id: number;
-  employee_id: number;
-  approver_id: number | null;
-  reliever_id: number | null;
-  leave_type_id: number;
-  leave_type_name: string;
-  leave_type_code: string;
-  leave_type_is_paid: number;
-  leave_type_requires_approval: number;
+  leave_type: {
+    id: number;
+    name: string;
+    is_paid: boolean;
+    requires_approval: boolean;
+  };
+  employee: LeavePerson & { employee_number: string };
+  approver: LeavePerson | null;
+  reliever: LeavePerson | null;
   duration_days: string;
   is_half_day: number;
   half_day_period: string | null;
@@ -64,17 +29,9 @@ type EmployeeLeaveType = {
   reason: string | null;
   created_at: string;
   updated_at: string;
-  approver_email: string | null;
-  approver_first_name: string | null;
-  approver_middle_name: string | null;
-  approver_surname: string | null;
-  approver_full_name: string | null;
-  reliever_email: string | null;
-  reliever_first_name: string | null;
-  reliever_middle_name: string | null;
-  reliever_surname: string | null;
-  reliever_full_name: string | null;
 };
+
+type EmployeeLeaveType = LeaveType;
 
 // Minimal leave type returned when with_minimal=1
 type MinimalLeaveType = {

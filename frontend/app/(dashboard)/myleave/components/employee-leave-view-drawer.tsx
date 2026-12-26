@@ -83,7 +83,7 @@ export function EmployeeLeaveViewDrawer({
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <span className="text-gray-600">Leave Type</span>
-                <p className="font-medium capitalize">{leave.leave_type_name}</p>
+                <p className="font-medium capitalize">{leave.leave_type?.name ?? "—"}</p>
               </div>
               <div>
                 <span className="text-gray-600">Status</span>
@@ -106,13 +106,13 @@ export function EmployeeLeaveViewDrawer({
               <div>
                 <span className="text-gray-600">Approver</span>
                 <p className="font-medium">
-                  {leave.approver_full_name || "Not assigned yet"}
+                  {leave.approver?.full_name || "Not assigned yet"}
                 </p>
               </div>
               <div>
                 <span className="text-gray-600">Reliever</span>
                 <p className="font-medium">
-                  {leave.reliever_full_name || "Not assigned"}
+                  {leave.reliever?.full_name || "Not assigned"}
                 </p>
               </div>
             </div>

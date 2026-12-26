@@ -134,7 +134,7 @@ const EmployeeLeaveTable: React.FC = () => {
       const apiFilters: LeaveFilters = {
         ...filters,
         name: searchTerm || undefined,
-        leave_type: selectedLeaveType || undefined,
+        leave_type_id: selectedLeaveType || undefined,
         status: selectedStatus || undefined,
         month: selectedMonth || undefined,
         year: selectedYear || undefined,
@@ -148,7 +148,7 @@ const EmployeeLeaveTable: React.FC = () => {
 
       if (response.success && response.data) {
         const leavesData = response.data.leaves || [];
-        const paginationData = response.metadata?.pagination;
+        const paginationData = response.data.metadata?.pagination;
 
         setLeaves(leavesData);
         setTotalItems(paginationData?.total || 0);
@@ -454,7 +454,7 @@ const EmployeeLeaveTable: React.FC = () => {
       key: "leave_type",
       header: "Leave Type",
       cell: (leave) => (
-        <span className="capitalize">{leave.leave_type_name}</span>
+        <span className="capitalize">{leave.leave_type?.name ?? "—"}</span>
       ),
     },
     {
@@ -476,7 +476,7 @@ const EmployeeLeaveTable: React.FC = () => {
     {
       key: "approver",
       header: "Approver",
-      cell: (leave) => leave.approver_full_name || "—",
+      cell: (leave) => leave.approver?.full_name || "—",
     },
         {
       key: "actions",
