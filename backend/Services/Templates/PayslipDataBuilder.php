@@ -323,7 +323,7 @@ final class PayslipDataBuilder
     private function deductionLines(int $orgId, int $detailId, int $payrunId, int $employeeId, string $cur): array
     {
         $rows = DB::raw(
-            "SELECT pdd.amount, oc.name, oc.config_type
+            "SELECT pdd.amount, COALESCE(pdd.label, oc.name) AS name, oc.config_type
                FROM payrun_deductions pdd
          INNER JOIN organization_configs oc ON oc.id = pdd.config_id
               WHERE pdd.payrun_detail_id = :detail
@@ -352,7 +352,9 @@ final class PayslipDataBuilder
 
         if ($loans) {
             $detail = DB::raw(
-                "SELECT lr.amount, lr.balance_after, oc.name
+                "SELECT lr.amount, lr.balance_after,
+                        IF(l.loan_source = 'check_off',
+                           CONCAT('Check-off: ', l.lender_name, ' (', l.lender_loan_number, ')'), oc.name) AS name
                    FROM loan_repayments lr
              INNER JOIN loans l ON l.id = lr.loan_id
              INNER JOIN organization_configs oc ON oc.id = l.config_id
