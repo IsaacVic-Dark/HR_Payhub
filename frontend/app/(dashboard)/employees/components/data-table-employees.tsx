@@ -1,5 +1,6 @@
 "use client";
 
+import { exportCsv } from "@/components/bulk-actions";
 import { useUrlDrawer } from "@/hooks/use-url-drawer";
 import React, { useState, useEffect, useCallback } from "react";
 import { Filter, Search, Plus, Eye, Pencil, Trash2 } from "lucide-react";
@@ -501,6 +502,17 @@ const DataTableEmployees: React.FC<DataTableEmployeesProps> = ({
           )}
 
           <DataTable
+            selection={{
+              getId: (r) => r.id,
+              resetKey: JSON.stringify(visibleEmployees.map((e) => e.id)),
+              fetchAll: async () => visibleEmployees,
+              onDone: fetchEmployees,
+              actions: [
+    { label: "Deactivate", destructive: true, when: (r) => ["active", "on_probation", "on_leave"].includes(String(r.status)), run: (r) => employeeAPI.updateEmployee(user!.organization_id!, r.id, { status: "suspended" } as any) },
+    { label: "Delete", destructive: true, run: (r) => employeeAPI.deleteEmployee(user!.organization_id!, r.id) },
+    { label: "Export CSV", runAll: (rows) => exportCsv("employees", rows) },
+  ],
+            }}
             data={paginatedEmployees}
             columns={columns}
             pagination={{

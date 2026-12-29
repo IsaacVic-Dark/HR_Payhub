@@ -1,5 +1,6 @@
 "use client";
 
+import { stepsFor } from "@/components/record-summary";
 import { formatCurrency } from "@/utils/currency";
 import {
   Drawer,
@@ -108,7 +109,15 @@ export function EmployeeAllowanceViewDrawer({
         onInteractOutside={() => onOpenChange(false)}
         onEscapeKeyDown={() => onOpenChange(false)}
       >
-        <DrawerHeader className="border-b">
+        <DrawerHeader className="border-b"
+          summary={{
+            title: employeeAllowance.employee_name || `Employee #${employeeAllowance.employee_id}`,
+            code: employeeAllowance.allowance_name,
+            status: employeeAllowance.status,
+            steps: stepsFor(employeeAllowance.status, [["Draft", "draft"], ["Pending approval", "pending_approval"], ["Approved", "approved"]]),
+            alert: employeeAllowance.rejection_reason ? `Rejected: ${employeeAllowance.rejection_reason}` : undefined,
+          }}
+        >
           <div className="flex items-center space-x-3">
             <div className="h-12 w-12 bg-blue-100 rounded-full flex items-center justify-center">
               <Wallet className="h-6 w-6 text-blue-600" />
@@ -124,7 +133,7 @@ export function EmployeeAllowanceViewDrawer({
           </div>
         </DrawerHeader>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div data-drawer-cards className="flex-1 overflow-y-auto p-6 space-y-6">
           <div>
             <h3 className="font-semibold mb-4 flex items-center">
               <Calendar className="h-4 w-4 mr-2" />

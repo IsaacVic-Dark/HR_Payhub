@@ -1,3 +1,4 @@
+import { stepsFor } from "@/components/record-summary";
 import {
   Drawer,
   DrawerClose,
@@ -63,7 +64,21 @@ export function LeaveViewDrawer({
         onInteractOutside={() => onOpenChange(false)}
         onEscapeKeyDown={() => onOpenChange(false)}
       >
-        <DrawerHeader className="border-b">
+        <DrawerHeader className="border-b"
+          summary={{
+            title: leave.employee?.full_name,
+            code: leave.leave_type?.name,
+            status: leave.status,
+            steps: stepsFor(leave.status, [["Requested"], ["Pending approval", "pending"], ["Approved", "approved"]]),
+            note: leave.status === "pending" ? "Waiting for an approver to approve or reject this request." : undefined,
+            alert: leave.rejection_reason ? `Rejected: ${leave.rejection_reason}` : undefined,
+            stats: [
+              { label: "Days", value: leave.duration_days },
+              { label: "Starts", value: new Date(leave.start_date).toLocaleDateString("en-GB", { dateStyle: "medium" }) },
+              { label: "Ends", value: new Date(leave.end_date).toLocaleDateString("en-GB", { dateStyle: "medium" }) },
+            ],
+          }}
+        >
           <div className="flex items-center space-x-3">
             <div className="h-12 w-12 bg-blue-100 rounded-full flex items-center justify-center">
               <Calendar className="h-6 w-6 text-blue-600" />
@@ -79,7 +94,7 @@ export function LeaveViewDrawer({
           </div>
         </DrawerHeader>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div data-drawer-cards className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Employee Information */}
           <div>
             <h3 className="font-semibold mb-4 flex items-center">

@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAllPages } from "@/components/bulk-actions";
 import { formatCurrency } from "@/utils/currency";
 import { useLoanSettings } from "@/hooks/use-loan-settings";
 import { AmountInput } from "@/components/ui/amount-input";
@@ -648,6 +649,27 @@ const LoanTable: React.FC = () => {
           )}
 
           <DataTable
+            selection={{
+              getId: (r) => r.loan_id,
+              resetKey: JSON.stringify([search, selectedLoanType, sourceFilter, selectedStatus, selectedMonth, selectedYear]),
+              fetchAll: () => fetchAllPages((page) => loanAPI.getLoans(user!.organization_id!, { ...filters, name: search || undefined, config_id: selectedLoanType || undefined, source: sourceFilter || undefined, status: selectedStatus || undefined, month: selectedMonth || undefined, year: selectedYear || undefined, page, per_page: 100 })),
+              onDone: fetchLoans,
+              actions: [
+    { label: "Approve", when: (r) => r.loan_source === "check_off" ? userType === "admin" && r.status === "pending" : !!getAvailableActions(r, userType).find((a) => a.endsWith("approve")) || (userType === "admin" && r.status === "pending"), run: (r) => {
+      if (r.loan_source === "check_off") return checkoffAPI.action(user!.organization_id!, r.loan_id, "approve");
+      const step = getAvailableActions(r, userType).find((a) => a.endsWith("approve")) ?? "";
+      const call = ({ manager_approve: loanAPI.managerApproveLoan, hr_approve: loanAPI.hrApproveLoan, finance_approve: loanAPI.financeApproveLoan } as Record<string, Function>)[step];
+      return call ? call.call(loanAPI, user!.organization_id!, r.loan_id) : loanAPI.approveLoan(user!.organization_id!, r.loan_id);
+    } },
+    { label: "Reject", destructive: true, needsReason: true, when: (r) => r.loan_source === "check_off" ? userType === "admin" && r.status === "pending" : !!getAvailableActions(r, userType).find((a) => a.endsWith("reject")) || (userType === "admin" && r.status === "pending"), run: (r, reason) => {
+      if (r.loan_source === "check_off") return checkoffAPI.action(user!.organization_id!, r.loan_id, "reject", { rejection_reason: reason });
+      const step = getAvailableActions(r, userType).find((a) => a.endsWith("reject")) ?? "";
+      const call = ({ manager_reject: loanAPI.managerRejectLoan, hr_reject: loanAPI.hrRejectLoan, finance_reject: loanAPI.financeRejectLoan } as Record<string, Function>)[step];
+      return call ? call.call(loanAPI, user!.organization_id!, r.loan_id, reason) : loanAPI.rejectLoan(user!.organization_id!, r.loan_id, reason);
+    } },
+    { label: "Delete", destructive: true, when: (r) => r.status === "pending", run: (r) => loanAPI.deleteLoan(user!.organization_id!, r.loan_id) },
+  ],
+            }}
             data={loans}
             columns={columns}
             onRowClick={(loan) => urlDrawer.show(loan)}

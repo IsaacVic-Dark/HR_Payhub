@@ -1,5 +1,6 @@
 "use client";
 
+import { stepsFor } from "@/components/record-summary";
 import { formatCurrencyOrDash as fmtKES } from "@/utils/currency";
 import {
   Drawer,
@@ -334,7 +335,20 @@ export function LoanViewDrawer({ open, onOpenChange, loan }: LoanViewDrawerProps
         onEscapeKeyDown={() => onOpenChange(false)}
       >
         {/* Header */}
-        <DrawerHeader className="border-b pb-4">
+        <DrawerHeader className="border-b pb-4"
+          summary={{
+            title: loan.employee.full_name,
+            code: loan.loan_type.name,
+            status: loan.status,
+            steps: stepsFor(loan.status, [
+              ["Requested"],
+              ["Approval", "pending", "manager_approved", "hr_approved", "finance_approved"],
+              ["Approved", "approved"],
+              ["Repaying", "active", "disbursed"],
+              ["Repaid", "completed", "paid"],
+            ]),
+          }}
+        >
           <div className="flex items-start gap-3">
             <div className="h-11 w-11 bg-blue-50 rounded-full flex items-center justify-center shrink-0">
               <DollarSign className="h-5 w-5 text-blue-600" />
@@ -353,7 +367,7 @@ export function LoanViewDrawer({ open, onOpenChange, loan }: LoanViewDrawerProps
           </div>
         </DrawerHeader>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-6">
+        <div data-drawer-cards className="flex-1 overflow-y-auto p-5 space-y-6">
 
           {/* Amount hero */}
           <div className="grid grid-cols-3 gap-3">

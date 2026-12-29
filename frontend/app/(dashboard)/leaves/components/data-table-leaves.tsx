@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAllPages } from "@/components/bulk-actions";
 import { useUrlModal } from "@/hooks/use-url-modal";
 import React, { useState, useEffect, useCallback } from "react";
 import {
@@ -674,6 +675,17 @@ const LeaveTable: React.FC = () => {
           )}
 
           <DataTable
+            selection={{
+              getId: (r) => r.leave_id,
+              resetKey: JSON.stringify([searchTerm, selectedLeaveType, selectedStatus, selectedMonth, selectedYear]),
+              fetchAll: () => fetchAllPages((page) => leaveAPI.getLeaves(user!.organization_id!, { ...filters, name: searchTerm || undefined, leave_type_id: selectedLeaveType || undefined, status: selectedStatus || undefined, month: selectedMonth || undefined, year: selectedYear || undefined, page, per_page: 100 })),
+              onDone: fetchLeaves,
+              actions: [
+    { label: "Approve", when: (r) => r.status === "pending", run: (r) => leaveAPI.approveLeave(user!.organization_id!, r.leave_id) },
+    { label: "Reject", destructive: true, needsReason: true, when: (r) => r.status === "pending", run: (r, reason) => leaveAPI.rejectLeave(user!.organization_id!, r.leave_id, reason) },
+    { label: "Delete", destructive: true, when: (r) => r.status === "pending", run: (r) => leaveAPI.deleteLeave(user!.organization_id!, r.leave_id) },
+  ],
+            }}
             data={leaves}
             columns={columns}
             onRowClick={(leave) => handleViewClick(leave)}

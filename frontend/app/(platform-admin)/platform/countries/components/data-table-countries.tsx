@@ -1,5 +1,6 @@
 "use client";
 
+import { countryAPI } from "@/services/api/countries-counties";
 import { DataTable, ColumnDef } from "@/components/table";
 import { RowActions } from "@/components/row-actions";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,8 @@ import { Eye, Pencil, Trash2, RotateCcw } from "lucide-react";
 import { ExternalLink } from "lucide-react";
 
 interface DataTableCountriesProps {
+  onBulkDone?: () => void;
+  fetchAll?: () => Promise<CountryType[]>;
   countries: CountryType[];
   loading: boolean;
   error: string | null;
@@ -42,6 +45,8 @@ export function DataTableCountries({
   onViewDetails,
   onEdit,
   onDeactivate,
+  onBulkDone,
+  fetchAll,
   onReactivate,
   emptyMessage = "No countries found",
 }: DataTableCountriesProps) {
@@ -117,6 +122,15 @@ export function DataTableCountries({
 
   return (
     <DataTable
+      selection={{
+        getId: (r) => r.id,
+        resetKey: String(pagination?.totalItems),
+        fetchAll: fetchAll,
+        onDone: onBulkDone,
+        actions: [
+    { label: "Deactivate", destructive: true, when: (r) => canWrite && r.is_active === 1, run: (r) => countryAPI.deleteCountry(r.id) },
+  ],
+      }}
       data={countries}
       columns={columns}
             onRowClick={(country) => onView(country)}

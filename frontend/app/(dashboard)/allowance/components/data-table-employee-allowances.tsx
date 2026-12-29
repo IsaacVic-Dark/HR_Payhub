@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAllPages } from "@/components/bulk-actions";
 import { AmountInput } from "@/components/ui/amount-input";
 import { formatCurrency } from "@/utils/currency";
 import { useUrlModal } from "@/hooks/use-url-modal";
@@ -534,6 +535,18 @@ const DataTableEmployeeAllowances: React.FC = () => {
           )}
 
           <DataTable
+            selection={{
+              getId: (r) => r.id,
+              resetKey: JSON.stringify([selectedStatus, selectedEmployeeId]),
+              fetchAll: () => fetchAllPages((page) => allowanceAPI.getEmployeeAllowances(user!.organization_id!, { ...filters, status: (selectedStatus as any) || undefined, employee_id: selectedEmployeeId || undefined, page, per_page: 100 })),
+              onDone: fetchAllowances,
+              actions: [
+    { label: "Approve", when: (r) => r.status === "PENDING_APPROVAL", run: (r) => allowanceAPI.approveEmployeeAllowance(user!.organization_id!, r.id) },
+    { label: "Reject", destructive: true, needsReason: true, when: (r) => r.status === "PENDING_APPROVAL", run: (r, reason) => allowanceAPI.rejectEmployeeAllowance(user!.organization_id!, r.id, reason) },
+    { label: "Cancel", destructive: true, when: (r) => ["DRAFT", "PENDING_APPROVAL", "APPROVED", "SUSPENDED"].includes(r.status), run: (r) => allowanceAPI.cancelEmployeeAllowance(user!.organization_id!, r.id) },
+    { label: "Delete", destructive: true, when: (r) => r.status === "DRAFT", run: (r) => allowanceAPI.deleteEmployeeAllowance(user!.organization_id!, r.id) },
+  ],
+            }}
             data={rows}
             columns={columns}
             onRowClick={(r) => openView(r)}

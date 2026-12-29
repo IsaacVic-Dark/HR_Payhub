@@ -1,5 +1,6 @@
 "use client";
 
+import { exportCsv } from "@/components/bulk-actions";
 import { useUrlModal } from "@/hooks/use-url-modal";
 import { useUrlDrawer } from "@/hooks/use-url-drawer";
 import React, { useState, useMemo, useEffect } from "react";
@@ -620,6 +621,14 @@ const UserTable: React.FC = () => {
           )}
 
           <DataTable
+            selection={{
+              getId: (r) => r.id,
+              resetKey: JSON.stringify(filteredUsers.map((u) => u.id)),
+              fetchAll: async () => filteredUsers,
+              actions: [
+    { label: "Export CSV", runAll: (rows) => exportCsv("users", rows) },
+  ],
+            }}
             data={paginatedUsers}
             columns={columns}
             onRowClick={(user) => handleViewClick(user)}

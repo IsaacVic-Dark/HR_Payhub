@@ -1,5 +1,6 @@
 "use client";
 
+import { stepsFor } from "@/components/record-summary";
 import { formatCurrency } from "@/utils/currency";
 import {
   Drawer,
@@ -60,7 +61,15 @@ export function PayslipViewDrawer({
         onInteractOutside={() => onOpenChange(false)}
         onEscapeKeyDown={() => onOpenChange(false)}
       >
-        <DrawerHeader className="border-b">
+        <DrawerHeader className="border-b"
+          summary={{
+            title: payslip.employee?.full_name ?? "Payslip",
+            code: payslip.payslip_number,
+            status: payslip.status,
+            steps: stepsFor(payslip.status, [["Generated", "generated"], ["Sent", "sent"], ["Acknowledged", "acknowledged"]]),
+            stats: [{ label: "Net pay", value: formatCurrency(payslip.net_pay) }],
+          }}
+        >
           <div className="flex items-center space-x-3">
             <div className="h-12 w-12 bg-blue-100 rounded-full flex items-center justify-center">
               <Receipt className="h-6 w-6 text-blue-600" />
@@ -74,7 +83,7 @@ export function PayslipViewDrawer({
           </div>
         </DrawerHeader>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div data-drawer-cards className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Employee Information */}
           <div>
             <h3 className="font-semibold mb-4 flex items-center">

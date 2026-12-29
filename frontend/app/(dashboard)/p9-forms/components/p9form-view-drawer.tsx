@@ -1,6 +1,6 @@
 "use client";
 
-import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+import { Drawer, DrawerClose, DrawerFooter, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { type P9FormType } from "@/services/api/p9forms";
 import { Download, Send, CheckCircle, X, FileText, Calendar, User, Building, Hash } from "lucide-react";
@@ -45,13 +45,15 @@ export function P9FormViewDrawer({
         <DrawerHeader className="border-b">
           <div className="flex items-center justify-between">
             <DrawerTitle className="text-xl">P9 Form Details</DrawerTitle>
-            <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
+            <DrawerClose asChild>
+            <Button variant="ghost" size="sm">
               <X className="h-4 w-4" />
             </Button>
+            </DrawerClose>
           </div>
         </DrawerHeader>
 
-        <div className="flex-1 overflow-y-auto p-6">
+        <div data-drawer-cards className="flex-1 overflow-y-auto p-6">
           {/* Header with P9 Number and Status */}
           <div className="flex items-center justify-between mb-6">
             <div>
@@ -177,7 +179,7 @@ export function P9FormViewDrawer({
         </div>
 
         {/* Action Buttons */}
-        <div className="border-t p-4">
+        <DrawerFooter className="border-t p-4">
           <div className="flex items-center justify-end gap-3">
             {p9Form.status === "generated" && onSend && (
               <Button onClick={() => onSend(p9Form)} className="flex items-center gap-2">
@@ -198,7 +200,7 @@ export function P9FormViewDrawer({
               </Button>
             )}
           </div>
-        </div>
+        </DrawerFooter>
       </DrawerContent>
     </Drawer>
   );

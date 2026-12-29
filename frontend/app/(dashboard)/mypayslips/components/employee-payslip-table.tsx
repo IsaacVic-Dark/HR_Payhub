@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAllPages, saveBlob } from "@/components/bulk-actions";
 import { formatCurrency } from "@/utils/currency";
 import React, { useState, useEffect, useCallback } from "react";
 import { Download, Eye, FileText, Filter } from "lucide-react";
@@ -28,7 +29,7 @@ const EmployeePayslipTable: React.FC = () => {
   // Pagination
   const [filters, setFilters] = useState<PayslipFilters>({
     page: 1,
-    per_page: 12,
+    per_page: 10,
   });
   const [totalItems, setTotalItems] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -342,11 +343,23 @@ const EmployeePayslipTable: React.FC = () => {
         )}
 
         <DataTable
+          selection={{
+            getId: (r) => r.payslip_id,
+            resetKey: JSON.stringify([selectedYear, selectedMonth, selectedStatus]),
+            fetchAll: () => fetchAllPages((page) => payslipAPI.getEmployeePayslips(user!.organization_id!, user!.employee!.id, { ...filters, year: selectedYear || undefined, month: selectedMonth || undefined, status: selectedStatus || undefined, page, per_page: 100 })),
+            actions: [
+    { label: "Download", when: (r) => !!r.pdf_path, run: async (r) => {
+      const res = await payslipAPI.downloadPdf(user!.organization_id!, r.payslip_id);
+      if (res.blob) saveBlob(res.blob, `${r.payslip_number}.pdf`);
+      return res;
+    } },
+  ],
+          }}
           data={payslips}
           columns={columns}
           pagination={{
             page: filters.page || 1,
-            limit: filters.per_page || 12,
+            limit: filters.per_page || 10,
             totalItems,
             totalPages,
           }}

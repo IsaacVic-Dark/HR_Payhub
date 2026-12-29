@@ -183,6 +183,12 @@ const P9Table: React.FC = () => {
 
       <div className="p-4">
         <DataTable
+          selection={{
+            getId: (r) => r.year,
+            actions: [
+    { label: "Download", run: (r) => p9FormAPI.downloadP9Pdf(user!.organization_id!, user!.employee!.id, r.year) },
+  ],
+          }}
           data={forms}
           columns={columns}
           loading={loading}

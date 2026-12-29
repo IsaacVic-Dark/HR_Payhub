@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
   IconBell,
@@ -7,6 +8,8 @@ import {
   IconChevronDown,
   IconCreditCard,
   IconCreditCardFilled,
+  IconLayout,
+  IconLayoutFilled,
   IconLogout,
   IconUser,
   IconUserFilled,
@@ -23,6 +26,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { NavIcon } from "@/components/nav/nav-icon";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { RecordViewOptions } from "@/components/preferences/record-view-options";
 import { useAuth } from "@/lib/AuthContext";
 
 const itemClass =
@@ -37,6 +42,7 @@ export function UserMenu({
 }) {
   const { user, logout } = useAuth();
   const router = useRouter();
+  const [prefsOpen, setPrefsOpen] = React.useState(false);
 
   if (!user) return null;
 
@@ -58,6 +64,7 @@ export function UserMenu({
   };
 
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
@@ -106,6 +113,14 @@ export function UserMenu({
             <NavIcon icon={{ outline: IconCreditCard, solid: IconCreditCardFilled }} />
             Billing
           </DropdownMenuItem>
+          <DropdownMenuItem
+            className={itemClass}
+            // Deferred so the menu finishes closing before the dialog takes focus.
+            onClick={() => setTimeout(() => setPrefsOpen(true), 0)}
+          >
+            <NavIcon icon={{ outline: IconLayout, solid: IconLayoutFilled }} />
+            Display preferences
+          </DropdownMenuItem>
           {onOpenNotifications && (
             <DropdownMenuItem className={itemClass} onClick={onOpenNotifications}>
               <NavIcon icon={{ outline: IconBell, solid: IconBellFilled }} />
@@ -125,5 +140,15 @@ export function UserMenu({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+
+    <Dialog open={prefsOpen} onOpenChange={setPrefsOpen}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Display preferences</DialogTitle>
+        </DialogHeader>
+        <RecordViewOptions />
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }

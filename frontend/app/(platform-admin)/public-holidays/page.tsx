@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAllPages } from "@/components/bulk-actions";
 import { useUrlModal } from "@/hooks/use-url-modal";
 import { useCallback, useEffect, useState } from "react";
 import { Plus, Search, UploadCloud } from "lucide-react";
@@ -316,6 +317,8 @@ export default function PublicHolidaysPage() {
         </div>
 
         <DataTablePublicHolidays
+          onBulkDone={fetchHolidays}
+          fetchAll={() => fetchAllPages((page) => publicHolidayAPI.getMasterHolidays({ year, page, per_page: 100, ...(countryCode !== ALL_COUNTRIES && { country_code: countryCode }), ...(status !== ALL_STATUS && { is_active: status === "active" ? 1 : 0 }), ...(searchTerm && { search: searchTerm }) }))}
           holidays={holidays}
           loading={loading}
           error={error}

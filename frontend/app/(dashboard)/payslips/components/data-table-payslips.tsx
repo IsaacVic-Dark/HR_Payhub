@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAllPages, saveBlob } from "@/components/bulk-actions";
 import { formatCurrency } from "@/utils/currency";
 import { useUrlDrawer } from "@/hooks/use-url-drawer";
 import React, { useState, useEffect, useCallback } from "react";
@@ -487,6 +488,20 @@ const PayslipTable: React.FC = () => {
 
           {/* Table */}
           <DataTable
+            selection={{
+              getId: (r) => r.payslip_id,
+              resetKey: JSON.stringify([searchTerm, selectedStatus, selectedMonth, selectedYear]),
+              fetchAll: () => fetchAllPages((page) => payslipAPI.getPayslips(user!.organization_id!, { ...filters, status: selectedStatus || undefined, month: selectedMonth || undefined, year: selectedYear || undefined, page, per_page: 100 })).then((all) => all.filter((p: any) => p.employee.full_name.toLowerCase().includes(searchTerm.toLowerCase()))),
+              onDone: fetchPayslips,
+              actions: [
+    { label: "Send", when: (r) => r.status === "generated", run: (r) => payslipAPI.sendPayslip(user!.organization_id!, r.payrun_id, r.payslip_id) },
+    { label: "Download", when: (r) => !!r.pdf_path, run: async (r) => {
+      const res = await payslipAPI.downloadPdf(user!.organization_id!, r.payslip_id);
+      if (res.blob) saveBlob(res.blob, `${r.payslip_number}.pdf`);
+      return res;
+    } },
+  ],
+            }}
             data={payslips}
             columns={columns}
             onRowClick={(p) => handleViewClick(p)}

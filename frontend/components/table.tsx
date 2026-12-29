@@ -1,5 +1,8 @@
 "use client";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { BulkBar, Selection, useSelection } from "@/components/bulk-actions";
+import { Checkbox } from "@/components/ui/checkbox";
 import React, { ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 
@@ -39,6 +42,8 @@ interface DataTableProps<T> {
    * are ignored, so the Actions cell keeps working.
    */
   onRowClick?: (row: T) => void;
+  /** Adds a checkbox column and a bulk action bar. */
+  selection?: Selection<NoInfer<T>>;
 }
 
 const INTERACTIVE_SELECTOR =
@@ -59,7 +64,10 @@ export function DataTable<T>({
   searchInput,
   filters,
   onRowClick,
+  selection,
 }: DataTableProps<T>) {
+  const selected = useSelection(data, selection);
+
   if (loading) {
     return (
       <div className="w-full mx-auto p-4 bg-white">
@@ -139,6 +147,9 @@ export function DataTable<T>({
           </div>
         </div>
       )}
+      {selection && (
+        <BulkBar selection={selection} state={selected} total={pagination?.totalItems ?? data.length} />
+      )}
       <div className="">
         {/* Table */}
         <div className="bg-white overflow-x-auto">
@@ -152,6 +163,15 @@ export function DataTable<T>({
             <table className="w-full min-w-max">
               <thead className="border-b border-gray-200">
                 <tr>
+                  {selection && (
+                    <th className="w-10 px-4 py-3">
+                      <Checkbox
+                        checked={selected.pageState}
+                        onCheckedChange={(v) => selected.togglePage(v === true)}
+                        aria-label="Select all on this page"
+                      />
+                    </th>
+                  )}
                   {columns.map((column) => (
                     <th
                       key={column.key}
@@ -165,7 +185,7 @@ export function DataTable<T>({
               <tbody className="bg-white divide-y divide-gray-200">
                 {data.map((row, index) => (
                   <tr
-                    key={index}
+                    key={selection ? selection.getId(row) : index}
                     className={`hover:bg-gray-50 ${onRowClick ? "cursor-pointer" : ""}`}
                     onClick={
                       onRowClick
@@ -189,6 +209,15 @@ export function DataTable<T>({
                     }
                     tabIndex={onRowClick ? 0 : undefined}
                   >
+                    {selection && (
+                      <td className="w-10 px-4 py-4" data-no-row-click>
+                        <Checkbox
+                          checked={selected.has(row)}
+                          onCheckedChange={(v) => selected.toggle(row, v === true)}
+                          aria-label="Select row"
+                        />
+                      </td>
+                    )}
                     {columns.map((column) => (
                       <td
                         key={`${index}-${column.key}`}
@@ -219,16 +248,16 @@ export function DataTable<T>({
               {onLimitChange && (
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-gray-700">Rows per page:</span>
-                  <select
-                    value={pagination.limit}
-                    onChange={(e) => handleLimitChange(Number(e.target.value))}
-                    className="px-3 py-1 border border-gray-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
-                  >
-                    <option value={5}>5</option>
-                    <option value={10}>10</option>
-                    <option value={20}>20</option>
-                    <option value={25}>25</option>
-                  </select>
+                  <Select value={String(pagination.limit)} onValueChange={(v) => handleLimitChange(Number(v))}>
+                    <SelectTrigger size="sm" className="w-20 text-xs" aria-label="Rows per page">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent side="top">
+                      {[5, 10, 20, 25, 50, 100].map((n) => (
+                        <SelectItem key={n} value={String(n)}>{n}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               )}
             </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAllPages } from "@/components/bulk-actions";
 import { formatCurrency } from "@/utils/currency";
 import { useUrlModal } from "@/hooks/use-url-modal";
 import React, { useState, useEffect, useCallback } from "react";
@@ -364,6 +365,15 @@ const DataTableAllowanceTypes: React.FC = () => {
           )}
 
           <DataTable
+            selection={{
+              getId: (r) => r.id,
+              resetKey: JSON.stringify([selectedCategory, selectedStatus, search]),
+              fetchAll: () => fetchAllPages((page) => allowanceAPI.getAllowanceTypes(user!.organization_id!, { ...filters, category: (selectedCategory as any) || undefined, status: (selectedStatus as any) || undefined, search: search || undefined, page, per_page: 100 })),
+              onDone: fetchAllowanceTypes,
+              actions: [
+    { label: "Archive", destructive: true, when: (r) => r.status !== "ARCHIVED", run: (r) => allowanceAPI.archiveAllowanceType(user!.organization_id!, r.id) },
+  ],
+            }}
             data={allowanceTypes}
             columns={columns}
             pagination={{

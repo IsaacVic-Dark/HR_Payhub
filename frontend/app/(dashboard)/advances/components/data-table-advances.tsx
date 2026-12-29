@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAllPages } from "@/components/bulk-actions";
 import { useUrlModal } from "@/hooks/use-url-modal";
 import { useUrlDrawer } from "@/hooks/use-url-drawer";
 import React, { useState, useEffect, useCallback } from "react";
@@ -521,6 +522,17 @@ const AdvanceTable: React.FC<AdvanceTableProps> = ({ onChanged }) => {
           )}
 
           <DataTable
+            selection={{
+              getId: (r) => r.advance_id,
+              resetKey: JSON.stringify([debouncedSearch, selectedStatus, selectedMonth, selectedYear]),
+              fetchAll: () => fetchAllPages((page) => advanceAPI.getAdvances(orgId!, { ...filters, name: debouncedSearch || undefined, status: selectedStatus || undefined, month: selectedMonth || undefined, year: selectedYear || undefined, page, per_page: 100 })),
+              onDone: fetchAdvances,
+              actions: [
+    { label: "Approve", when: (r) => getAvailableActions(r, userType).includes("approve"), run: (r) => advanceAPI.approveAdvance(orgId!, r.advance_id, {}) },
+    { label: "Reject", destructive: true, needsReason: true, when: (r) => getAvailableActions(r, userType).includes("reject"), run: (r, reason) => advanceAPI.rejectAdvance(orgId!, r.advance_id, reason) },
+    { label: "Cancel", destructive: true, needsReason: true, when: (r) => getAvailableActions(r, userType).includes("cancel"), run: (r, reason) => advanceAPI.cancelAdvance(orgId!, r.advance_id, reason) },
+  ],
+            }}
             data={advances}
             columns={columns}
             onRowClick={(a) => urlDrawer.show(a)}

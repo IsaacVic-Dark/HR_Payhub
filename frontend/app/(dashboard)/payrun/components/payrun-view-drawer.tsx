@@ -1,3 +1,4 @@
+import { stepsFor } from "@/components/record-summary";
 import {
   Drawer,
   DrawerClose,
@@ -69,7 +70,20 @@ export function PayrunViewDrawer({
         onInteractOutside={() => onOpenChange(false)}
         onEscapeKeyDown={() => onOpenChange(false)}
       >
-        <DrawerHeader className="border-b">
+        <DrawerHeader className="border-b"
+          summary={{
+            title: payrun.payrun_name,
+            code: `${payrun.employee_count} employees`,
+            status: payrun.status,
+            steps: stepsFor(payrun.status, [["Draft", "draft"], ["Reviewed", "reviewed"], ["Finalized", "finalized"]]),
+            note: payrun.status === "draft" ? "Review this payrun before it can be finalized." : payrun.status === "reviewed" ? "Reviewed. Finalize it to close the period." : undefined,
+            stats: [
+              { label: "Gross pay", value: formatCurrency(payrun.total_gross_pay) },
+              { label: "Deductions", value: formatCurrency(payrun.total_deductions) },
+              { label: "Net pay", value: formatCurrency(payrun.total_net_pay) },
+            ],
+          }}
+        >
           <div className="flex items-center space-x-3">
             <div className="h-12 w-12 bg-blue-100 rounded-full flex items-center justify-center">
               <Calendar className="h-6 w-6 text-blue-600" />
@@ -85,7 +99,7 @@ export function PayrunViewDrawer({
           </div>
         </DrawerHeader>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div data-drawer-cards className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Payrun Information */}
           <div>
             <h3 className="font-semibold mb-4 flex items-center">

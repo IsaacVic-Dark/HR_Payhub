@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAllPages } from "@/components/bulk-actions";
 import { getOrgCurrency } from "@/utils/currency";
 import { formatCurrency } from "@/utils/currency";
 import { useUrlModal } from "@/hooks/use-url-modal";
@@ -580,6 +581,17 @@ const DataTableReimbursements: React.FC = () => {
           )}
 
           <DataTable
+            selection={{
+              getId: (r) => r.id,
+              resetKey: JSON.stringify([selectedStatus, selectedCategory, selectedPayout, fromDate, toDate, disputedOnly]),
+              fetchAll: () => fetchAllPages((page) => reimbursementAPI.getReimbursements(user!.organization_id!, { ...filters, status: selectedStatus || undefined, reimbursement_type: selectedCategory || undefined, payout_method: selectedPayout || undefined, from_date: fromDate || undefined, to_date: toDate || undefined, is_disputed: disputedOnly || undefined, page, per_page: 100 })),
+              onDone: fetchReimbursements,
+              actions: [
+    { label: "Approve", when: (r) => ["pending", "managerapproved", "hrapproved"].includes(r.status), run: (r) => reimbursementAPI.approveReimbursement(user!.organization_id!, r.id, {}) },
+    { label: "Reject", destructive: true, needsReason: true, when: (r) => ["pending", "managerapproved", "hrapproved"].includes(r.status), run: (r, reason) => reimbursementAPI.rejectReimbursement(user!.organization_id!, r.id, reason) },
+    { label: "Cancel", destructive: true, needsReason: true, when: (r) => r.status === "pending", run: (r, reason) => reimbursementAPI.cancelReimbursement(user!.organization_id!, r.id, reason) },
+  ],
+            }}
             data={reimbursements}
             columns={columns}
             onRowClick={(r) => handleViewClick(r)}

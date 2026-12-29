@@ -95,7 +95,7 @@ export function AttendanceViewDrawer({ open, onOpenChange, record }: AttendanceV
           </div>
         </DrawerHeader>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div data-drawer-cards className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* ── Employee Info ── */}
           <div>
             <h3 className="font-semibold mb-3 flex items-center gap-2 text-sm text-gray-700">

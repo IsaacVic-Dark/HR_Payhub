@@ -548,16 +548,19 @@ export function EmployeeDrawerAdd({
                   </DrawerDescription>
                 </div>
               </div>
-              <DrawerClose asChild>
-                <Button variant="ghost" size="icon">
-                  <X className="h-4 w-4" />
-                </Button>
-              </DrawerClose>
+              <div className="flex items-center gap-1">
+                <DrawerExpandButton />
+                <DrawerClose asChild>
+                  <Button variant="ghost" size="icon">
+                    <X className="h-4 w-4" />
+                  </Button>
+                </DrawerClose>
+              </div>
             </div>
           </DrawerHeader>
 
           <div className="select-text flex-1 overflow-y-auto p-6">
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form data-drawer-cards onSubmit={handleSubmit} className="space-y-6">
               {/* Employee Profile Section */}
               <div className="bg-blue-50 p-4 rounded-lg">
                 <div className="flex items-center space-x-4">
@@ -937,7 +940,7 @@ export function EmployeeDrawerAdd({
             </form>
           </div>
 
-          <DrawerFooter className="select-text border-t p-6">
+          <DrawerFooter inline className="select-text border-t p-6">
             <div className="flex items-center justify-end space-x-3">
               <DrawerClose asChild>
                 <Button variant="outline" onClick={resetForm}>
@@ -1041,7 +1044,18 @@ export function EmployeeDrawer({
         direction={isMobile ? "bottom" : "right"}
       >
         <DrawerContent className="select-text h-full min-w-xl ml-auto bg-white">
-          <DrawerHeader hideExpand className="select-text border-b">
+          <DrawerHeader hideExpand className="select-text border-b"
+          summary={{
+            title: employee.name,
+            code: (employee as Employee & { employee_number?: string }).employee_number ?? `ID ${employee.id}`,
+            status: employee.status,
+            stats: [
+              { label: "Base salary", value: formatCurrency(employee.salary) },
+              { label: "Position", value: employee.position || "Not set" },
+              { label: "Hire date", value: employee.hire_date ? new Date(employee.hire_date).toLocaleDateString("en-GB", { dateStyle: "medium" }) : "Not set" },
+            ],
+          }}
+        >
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-3">
                 <div className="h-12 w-12 bg-blue-100 rounded-full flex items-center justify-center">
@@ -1065,9 +1079,9 @@ export function EmployeeDrawer({
             </div>
           </DrawerHeader>
 
-          <div className="select-text flex-1 overflow-y-auto p-6 space-y-6">
+          <div data-drawer-cards className="select-text flex-1 overflow-y-auto p-6 space-y-6">
             {/* Employee Profile */}
-            <div className="bg-blue-50 p-4 rounded-lg">
+            <div data-page-hidden className="bg-blue-50 p-4 rounded-lg">
               <div className="flex items-center space-x-4">
                 <div className="relative">
                   <div className="h-16 w-16 rounded-full bg-white flex items-center justify-center border-2 border-blue-200">
@@ -1495,16 +1509,19 @@ export function EmployeeDrawerEdit({
                   <DrawerDescription>Update employee details</DrawerDescription>
                 </div>
               </div>
-              <DrawerClose asChild>
-                <Button variant="ghost" size="icon">
-                  <X className="h-4 w-4" />
-                </Button>
-              </DrawerClose>
+              <div className="flex items-center gap-1">
+                <DrawerExpandButton />
+                <DrawerClose asChild>
+                  <Button variant="ghost" size="icon">
+                    <X className="h-4 w-4" />
+                  </Button>
+                </DrawerClose>
+              </div>
             </div>
           </DrawerHeader>
 
           <div className="flex-1 overflow-y-auto p-6">
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form data-drawer-cards onSubmit={handleSubmit} className="space-y-6">
               {/* Employee Profile Section */}
               <div className="bg-blue-50 p-4 rounded-lg">
                 <div className="flex items-center space-x-4">
@@ -1847,7 +1864,7 @@ export function EmployeeDrawerEdit({
             </form>
           </div>
 
-          <DrawerFooter className="select-text border-t p-6">
+          <DrawerFooter inline className="select-text border-t p-6">
             <div className="flex items-center justify-end space-x-3">
               <DrawerClose asChild>
                 <Button variant="outline">Cancel</Button>

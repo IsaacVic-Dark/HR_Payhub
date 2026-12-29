@@ -1,5 +1,6 @@
 "use client";
 
+import { stepsFor } from "@/components/record-summary";
 import { useEffect, useState } from "react";
 import {
   Drawer,
@@ -376,7 +377,20 @@ export function AdvanceViewDrawer({ open, onOpenChange, advance }: AdvanceViewDr
         onEscapeKeyDown={() => onOpenChange(false)}
       >
         {/* Header */}
-        <DrawerHeader className="border-b pb-4">
+        <DrawerHeader className="border-b pb-4"
+          summary={{
+            title: advance.employee.full_name,
+            code: advance.advance_number,
+            status: advance.status,
+            steps: stepsFor(advance.status, [
+              ["Requested"],
+              ["Approval", "pending"],
+              ["Approved", "approved"],
+              ["Recovering", "disbursed", "recovering", "partially_recovered"],
+              ["Recovered", "recovered", "completed"],
+            ]),
+          }}
+        >
           <div className="flex items-start gap-3">
             <div className="h-11 w-11 bg-blue-50 rounded-full flex items-center justify-center shrink-0">
               <Wallet className="h-5 w-5 text-blue-600" />
@@ -400,7 +414,7 @@ export function AdvanceViewDrawer({ open, onOpenChange, advance }: AdvanceViewDr
           </TabsList>
 
           {/* ── Details ── */}
-          <TabsContent value="details" className="flex-1 overflow-y-auto p-5 space-y-6">
+          <TabsContent data-drawer-cards value="details" className="flex-1 overflow-y-auto p-5 space-y-6">
             {/* Amount hero */}
             <div className="grid grid-cols-3 gap-3">
               <div className="p-3 bg-blue-50 rounded-xl text-center">
@@ -545,7 +559,7 @@ export function AdvanceViewDrawer({ open, onOpenChange, advance }: AdvanceViewDr
           </TabsContent>
 
           {/* ── Repayments ── */}
-          <TabsContent value="repayments" className="flex-1 overflow-y-auto p-5">
+          <TabsContent data-drawer-cards value="repayments" className="flex-1 overflow-y-auto p-5">
             <RepaymentsTab advance={advance} active={open && tab === "repayments"} />
           </TabsContent>
         </Tabs>

@@ -50,7 +50,7 @@ export function PayrunDetailDrawer({
           </div>
         </DrawerHeader>
 
-        <div className="select-text flex-1 overflow-y-auto p-6 space-y-6">
+        <div data-drawer-cards className="select-text flex-1 overflow-y-auto p-6 space-y-6">
           {loading && (
             <div className="flex items-center justify-center py-16">
               <div className="text-gray-400 text-sm">Loading detail...</div>

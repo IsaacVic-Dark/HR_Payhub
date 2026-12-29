@@ -1,5 +1,6 @@
 "use client";
 
+import { stepsFor } from "@/components/record-summary";
 import { AmountInput } from "@/components/ui/amount-input";
 import { formatCurrency } from "@/utils/currency";
 import {
@@ -211,7 +212,26 @@ export function ReimbursementViewDrawer({
         onInteractOutside={() => onOpenChange(false)}
         onEscapeKeyDown={() => onOpenChange(false)}
       >
-        <DrawerHeader className="border-b">
+        <DrawerHeader className="border-b"
+          summary={{
+            title: reimbursement.employee_full_name || `${reimbursement.employee_first_name ?? ""} ${reimbursement.employee_surname ?? ""}`,
+            code: reimbursement.reimbursement_number,
+            status: reimbursement.status,
+            steps: stepsFor(reimbursement.status, [
+              ["Draft", "draft"],
+              ["Approval", "pending", "managerapproved", "hrapproved"],
+              ["Approved", "financeapproved", "approved"],
+              ["Scheduled", "scheduled"],
+              ["Paid", "paid"],
+            ]),
+            alert: reimbursement.rejection_reason ? `Rejected: ${reimbursement.rejection_reason}` : undefined,
+            stats: [
+              { label: "Requested", value: `${reimbursement.currency} ${Number(reimbursement.amount_requested).toLocaleString()}` },
+              { label: "Approved", value: `${reimbursement.currency} ${Number(reimbursement.amount_approved || 0).toLocaleString()}` },
+              { label: "Paid", value: `${reimbursement.currency} ${Number(reimbursement.amount_paid || 0).toLocaleString()}` },
+            ],
+          }}
+        >
           <div className="flex items-center space-x-3">
             <div className="h-12 w-12 bg-blue-100 rounded-full flex items-center justify-center">
               <Receipt className="h-6 w-6 text-blue-600" />
@@ -228,7 +248,7 @@ export function ReimbursementViewDrawer({
           </div>
         </DrawerHeader>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div data-drawer-cards className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Claim Information */}
           <div>
             <h3 className="font-semibold mb-4 flex items-center">

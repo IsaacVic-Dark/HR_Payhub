@@ -1,5 +1,6 @@
 "use client";
 
+import { publicHolidayAPI } from "@/services/api/public-holidays";
 import { DataTable, ColumnDef } from "@/components/table";
 import { RowActions } from "@/components/row-actions";
 import { Button } from "@/components/ui/button";
@@ -7,6 +8,8 @@ import { MasterHolidayType } from "@/services/api/public-holidays";
 import { Pencil, Trash2, RotateCcw } from "lucide-react";
 
 interface DataTablePublicHolidaysProps {
+  onBulkDone?: () => void;
+  fetchAll?: () => Promise<MasterHolidayType[]>;
   holidays: MasterHolidayType[];
   loading: boolean;
   error: string | null;
@@ -48,6 +51,8 @@ export function DataTablePublicHolidays({
   onLimitChange,
   onEdit,
   onDeactivate,
+  onBulkDone,
+  fetchAll,
   onReactivate,
   emptyMessage = "No holidays found",
 }: DataTablePublicHolidaysProps) {
@@ -137,6 +142,15 @@ export function DataTablePublicHolidays({
 
   return (
     <DataTable
+      selection={{
+        getId: (r) => r.id,
+        resetKey: String(pagination?.totalItems),
+        fetchAll: fetchAll,
+        onDone: onBulkDone,
+        actions: [
+    { label: "Deactivate", destructive: true, when: (r) => r.is_active === 1, run: (r) => publicHolidayAPI.deactivateMasterHoliday(r.id) },
+  ],
+      }}
       data={holidays}
       columns={columns}
       pagination={pagination}

@@ -1,5 +1,6 @@
 "use client";
 
+import { exportCsv, fetchAllPages } from "@/components/bulk-actions";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Eye, Filter, RefreshCw, Search, X } from "lucide-react";
 import { format } from "date-fns";
@@ -413,6 +414,14 @@ const AuditLogTable: React.FC = () => {
           )}
 
           <DataTable
+            selection={{
+              getId: (r) => r.id,
+              resetKey: JSON.stringify([{ ...apiFilters, page: 0, per_page: 0 }]),
+              fetchAll: () => fetchAllPages((page) => auditLogAPI.getAuditLogs(orgId!, { ...apiFilters, page, per_page: 100 })),
+              actions: [
+    { label: "Export CSV", runAll: (rows) => exportCsv("audit-logs", rows) },
+  ],
+            }}
             data={logs}
             columns={columns}
             onRowClick={(log) => urlDrawer.show(log)}

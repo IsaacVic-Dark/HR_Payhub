@@ -1,5 +1,6 @@
 'use client';
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatCurrency } from "@/utils/currency";
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Filter, Search, Plus, Download, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
@@ -337,18 +338,16 @@ const PayrunTable: React.FC<PayrunTableProps> = ({ organizationId }) => {
               </span>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-gray-700">Rows per page:</span>
-                <select
-                  value={filters.per_page || 10}
-                  onChange={(e) => handleLimitChange(Number(e.target.value))}
-                  className="px-3 py-1 border border-gray-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
-                >
-                  <option value={5}>5</option>
-                  <option value={10}>10</option>
-                  <option value={20}>20</option>
-                  <option value={25}>25</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
+                <Select value={String(filters.per_page || 10)} onValueChange={(v) => handleLimitChange(Number(v))}>
+                    <SelectTrigger size="sm" className="w-20 text-xs" aria-label="Rows per page">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent side="top">
+                      {[5, 10, 20, 25, 50, 100].map((n) => (
+                        <SelectItem key={n} value={String(n)}>{n}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
               </div>
             </div>
 

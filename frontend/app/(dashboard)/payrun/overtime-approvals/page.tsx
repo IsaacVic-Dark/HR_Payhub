@@ -442,6 +442,15 @@ export default function OvertimeApprovalsPage() {
             <div className="w-full mx-auto p-4 bg-white">
               <div className="rounded-lg shadow-sm border p-4">
                 <DataTable
+                  selection={{
+                    getId: (r) => r.id,
+                    resetKey: JSON.stringify([statusFilter]),
+                    onDone: () => fetchApprovals(statusFilter),
+                    actions: [
+    { label: "Approve", when: (r) => r.status === "pending", run: (r) => overtimeApprovalAPI.approveOvertime(user!.organization_id!, r.id, {}) },
+    { label: "Reject", destructive: true, needsReason: true, when: (r) => r.status === "pending", run: (r, reason) => overtimeApprovalAPI.rejectOvertime(user!.organization_id!, r.id, reason) },
+  ],
+                  }}
                   data={items}
                   columns={columns}
                   tableTitle="Overtime Requests"

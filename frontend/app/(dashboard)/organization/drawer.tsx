@@ -448,7 +448,7 @@ const OrganizationDrawer: React.FC<DrawerProps> = ({
           </DrawerDescription>
         </DrawerHeader>
 
-        <div className="p-6 space-y-6 overflow-y-auto flex-1">
+        <div data-drawer-cards className="p-6 space-y-6 overflow-y-auto flex-1">
           {/* Submit Message */}
           {submitMessage && (
             <Alert
@@ -1477,7 +1477,7 @@ const OrganizationDrawer: React.FC<DrawerProps> = ({
 
         {/* Footer - Only show for add/edit modes */}
         {!isReadOnly && (
-          <DrawerFooter className="border-t bg-gray-50">
+          <DrawerFooter inline className="border-t bg-gray-50">
             <div className="flex space-x-2">
               <Button
                 onClick={handleSubmit}

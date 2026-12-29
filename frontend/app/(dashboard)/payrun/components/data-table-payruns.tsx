@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAllPages } from "@/components/bulk-actions";
 import { useUrlDrawer } from "@/hooks/use-url-drawer";
 import React, { useState, useEffect, useCallback } from "react";
 import {
@@ -372,6 +373,15 @@ const PayrunTable: React.FC = () => {
           )}
 
           <DataTable
+            selection={{
+              getId: (r) => r.id,
+              resetKey: JSON.stringify([selectedStatus, selectedPayFrequency, includeDeleted]),
+              fetchAll: () => fetchAllPages((page) => payrunAPI.getPayruns(user!.organization_id!, { ...filters, status: selectedStatus || undefined, pay_frequency: selectedPayFrequency || undefined, include_deleted: includeDeleted, page, per_page: 100 })),
+              onDone: fetchPayruns,
+              actions: [
+    { label: "Delete", destructive: true, when: (r) => r.status === "draft" && !r.deleted_at, run: (r) => payrunAPI.deletePayrun(user!.organization_id!, r.id) },
+  ],
+            }}
             data={payruns}
             columns={columns}
             onRowClick={(payrun) => handleViewClick(payrun)}

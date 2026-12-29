@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAllPages } from "@/components/bulk-actions";
 import { useUrlModal } from "@/hooks/use-url-modal";
 import { useUrlDrawer } from "@/hooks/use-url-drawer";
 import { useAuth } from "@/lib/AuthContext";
@@ -308,6 +309,15 @@ export default function DepartmentsPage() {
                 )}
 
                 <DataTable
+                  selection={{
+                    getId: (r) => r.id,
+                    resetKey: JSON.stringify([searchInput, selectedStatus]),
+                    fetchAll: () => fetchAllPages((page) => departmentAPI.getDepartments(user!.organization_id!, { ...filters, search: searchInput || undefined, is_active: selectedStatus === "1" ? 1 : selectedStatus === "0" ? 0 : undefined, page, per_page: 100 })),
+                    onDone: fetchDepartments,
+                    actions: [
+    { label: "Deactivate", destructive: true, when: (r) => !!canWrite && r.is_active === 1, run: (r) => departmentAPI.deactivateDepartment(user!.organization_id!, r.id) },
+  ],
+                  }}
                   data={departments}
                   columns={columns}
             onRowClick={(dept) => handleViewClick(dept)}

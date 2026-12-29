@@ -53,7 +53,7 @@ export function OrganizationViewDrawer({
           </div>
         </DrawerHeader>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div data-drawer-cards className="flex-1 overflow-y-auto p-6 space-y-6">
           <div>
             <h3 className="font-semibold mb-4 flex items-center">
               <Building2 className="h-4 w-4 mr-2" />

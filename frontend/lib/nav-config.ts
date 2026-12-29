@@ -261,7 +261,6 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { title: "My Payslips", url: "/mypayslips", icon: pair(IconReceipt, IconReceiptFilled), roles: ["employee"] },
       { title: "My P9Form", url: "/myp9", icon: pair(IconFileDollar, IconFileDollarFilled), roles: ["employee"] },
-      { title: "My Profile", url: "/my-profile", icon: pair(IconUser, IconUserFilled), roles: ["employee"] },
       { title: "My Documents", url: "/my-documents", icon: pair(IconFolder, IconFolderFilled), roles: ["employee"] },
       { title: "My Requests", url: "/my-requests", icon: pair(IconClipboardList, IconClipboardListFilled), roles: ["employee"] },
       { title: "My Loans", url: "/myloans", icon: pair(IconCreditCard, IconCreditCardFilled), roles: ["employee"] },
@@ -272,12 +271,6 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "configuration",
     label: "Configuration",
     items: [
-      {
-        title: "Settings",
-        url: "/company-settings",
-        icon: pair(IconSettings, IconSettingsFilled),
-        roles: ["super_admin", "admin"],
-      },
       {
         title: "User Management",
         url: "/users",
@@ -351,6 +344,8 @@ export const NAV_GROUPS: NavGroup[] = [
 
 // Pinned to the bottom of the sidebar.
 export const OTHERS_NAV: NavItem[] = [
+  { title: "My Profile", url: "/my-profile", icon: pair(IconUser, IconUserFilled), roles: ALL_ROLES },
+  { title: "Settings", url: "/company-settings", icon: pair(IconSettings, IconSettingsFilled), roles: ["super_admin", "admin"] },
   {
     title: "Get Help",
     url: "/help",

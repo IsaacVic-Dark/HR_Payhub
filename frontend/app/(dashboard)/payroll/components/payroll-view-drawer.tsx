@@ -1,5 +1,6 @@
 "use client";
 
+import { stepsFor } from "@/components/record-summary";
 import { formatCurrency } from "@/utils/currency";
 import {
   Drawer,
@@ -69,7 +70,19 @@ export function PayrollViewDrawer({
         onInteractOutside={() => onOpenChange(false)}
         onEscapeKeyDown={() => onOpenChange(false)}
       >
-        <DrawerHeader className="border-b">
+        <DrawerHeader className="border-b"
+          summary={{
+            title: payroll.employee_full_name || `${payroll.employee_first_name} ${payroll.employee_surname}`,
+            code: `${payroll.pay_period_month}/${payroll.pay_period_year}`,
+            status: payroll.status,
+            steps: stepsFor(payroll.status, [["Pending", "pending"], ["Approved", "approved"], ["Paid", "paid"]]),
+            stats: [
+              { label: "Gross pay", value: formatCurrency(payroll.gross_pay) },
+              { label: "Deductions", value: formatCurrency(payroll.total_deductions) },
+              { label: "Net pay", value: formatCurrency(payroll.net_pay) },
+            ],
+          }}
+        >
           <div className="flex items-center space-x-3">
             <div className="h-12 w-12 bg-green-100 rounded-full flex items-center justify-center">
               <DollarSign className="h-6 w-6 text-green-600" />
@@ -85,7 +98,7 @@ export function PayrollViewDrawer({
           </div>
         </DrawerHeader>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div data-drawer-cards className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Employee Information */}
           <div>
             <h3 className="font-semibold mb-4 flex items-center">

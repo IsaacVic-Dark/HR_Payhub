@@ -1,23 +1,17 @@
-import { IconTrendingUp } from "@tabler/icons-react"
-
-import { Badge } from "@/components/ui/badge"
-import {
-  Card,
-  CardAction,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { StatCard } from "@/components/stat-card";
 
 interface CardDetail {
   title: string;
   value: string;
+  /** Text beside the top-right icon. */
   change: string;
+  /** No longer shown; kept so existing pages still type-check. */
   changeIcon: React.ReactNode;
+  /** Footer header. */
   description: string;
+  /** Footer description. */
   footerText: React.ReactNode;
-  icon?: React.ComponentType<React.SVGProps<SVGSVGElement>>;
+  icon?: React.ElementType;
 }
 
 interface SectionCardsProps {
@@ -28,35 +22,22 @@ interface SectionCardsProps {
 }
 
 export function SectionCards({ details, single }: SectionCardsProps) {
-  const cards = details.map((detail, index) => (
-    <Card className="w-full" key={index}>
-      <CardHeader className="pb-0">
-        <CardDescription className="text-xs">{detail.title}</CardDescription>
-        <CardTitle className="text-xl font-semibold tabular-nums @[250px]/card:text-2xl">
-          {detail.value}
-        </CardTitle>
-        <CardAction>
-          <Badge className="text-xs px-2 py-1">
-            <IconTrendingUp className="text-green-500 size-3" />
-            {detail.change}
-          </Badge>
-        </CardAction>
-      </CardHeader>
-      <CardFooter className="flex-col items-start gap-1 text-xs">
-        <div className="line-clamp-1 items-center flex gap-1.5 font-medium">
-          {detail.description} {detail.changeIcon}
-        </div>
-        <div className="text-muted-foreground">{detail.footerText}</div>
-      </CardFooter>
-    </Card>
+  const cards = details.map((d, index) => (
+    <StatCard
+      key={index}
+      title={d.title}
+      value={d.value}
+      icon={d.icon}
+      iconText={d.change}
+      footerTitle={d.description}
+      footerDescription={d.footerText}
+    />
   ));
 
-  if (single) {
-    return <>{cards}</>;
-  }
+  if (single) return <>{cards}</>;
 
   return (
-    <div className="*:data-[slot=card]:from-primary/4 *:data-[slot=card]:to-card dark:*:data-[slot=card]:bg-card grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:group-data-[state=expanded]/sidebar:grid-cols-4 xl:group-data-[state=collapsed]/sidebar:grid-cols-5 gap-3 px-4 *:data-[slot=card]:bg-gradient-to-t *:data-[slot=card]:shadow-xs lg:px-6">
+    <div className="grid auto-rows-fr grid-cols-2 gap-3 px-4 md:grid-cols-3 lg:grid-cols-4 lg:px-6 xl:group-data-[state=collapsed]/sidebar:grid-cols-5">
       {cards}
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAllPages } from "@/components/bulk-actions";
 import { useUrlModal } from "@/hooks/use-url-modal";
 import { useUrlDrawer } from "@/hooks/use-url-drawer";
 import { useAuth } from "@/lib/AuthContext";
@@ -240,6 +241,8 @@ export default function CountriesPage() {
                 )}
 
                 <DataTableCountries
+                  onBulkDone={fetchCountries}
+                  fetchAll={() => fetchAllPages((page) => countryAPI.getCountries({ ...filters, search: searchInput || undefined, is_active: selectedStatus === "1" ? true : selectedStatus === "0" ? false : undefined, page, per_page: 100 }))}
                   countries={countries}
                   loading={loading}
                   error={error}

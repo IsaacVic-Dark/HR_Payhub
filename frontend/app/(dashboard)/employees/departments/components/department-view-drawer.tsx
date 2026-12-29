@@ -87,7 +87,7 @@ export function DepartmentViewDrawer({
             </div>
           </DrawerHeader>
 
-          <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          <div data-drawer-cards className="flex-1 overflow-y-auto p-6 space-y-6">
             {/* Department Information */}
             <div>
               <h3 className="font-semibold mb-4 flex items-center text-sm">

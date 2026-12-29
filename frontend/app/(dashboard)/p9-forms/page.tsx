@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAllPages } from "@/components/bulk-actions";
 import { useUrlModal } from "@/hooks/use-url-modal";
 import { useUrlDrawer } from "@/hooks/use-url-drawer";
 import { SectionCards, type CardDetail } from "@/components/section-cards";
@@ -515,6 +516,16 @@ export default function P9FormsPage() {
                 )}
 
                 <DataTable
+                  selection={{
+                    getId: (r) => r.id,
+                    resetKey: JSON.stringify([selectedYear, selectedStatus, selectedDepartment]),
+                    fetchAll: () => fetchAllPages((page) => p9FormAPI.getP9Forms(user!.organization_id!, { ...filters, year: selectedYear ? parseInt(selectedYear) : undefined, status: (selectedStatus as any) || undefined, department_id: selectedDepartment ? parseInt(selectedDepartment) : undefined, page, per_page: 100 })),
+                    onDone: fetchP9Forms,
+                    actions: [
+    { label: "Send", when: (r) => r.status === "generated", run: (r) => p9FormAPI.markP9Sent(user!.organization_id!, r.id) },
+    { label: "Download", run: (r) => p9FormAPI.downloadP9Pdf(user!.organization_id!, r.employeeid, r.year) },
+  ],
+                  }}
                   data={p9Forms}
                   columns={columns}
             onRowClick={(p9Form) => handleViewClick(p9Form)}
