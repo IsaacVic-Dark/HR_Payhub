@@ -2657,3 +2657,13 @@ ALTER TABLE `loans`
     'approved','active','rejected','repaid','appealed','stopped') NOT NULL DEFAULT 'pending';
 
 ALTER TABLE `payrun_deductions` ADD COLUMN `label` VARCHAR(255) DEFAULT NULL;
+
+-- Per-user display preferences. Safe to run more than once.
+-- Run: mysql -u <user> -p <database> < 2026_12_27_user_preferences.sql
+CREATE TABLE IF NOT EXISTS `user_preferences` (
+  `user_id` int NOT NULL,
+  `record_view` enum('drawer','page') NOT NULL DEFAULT 'drawer',
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`user_id`),
+  CONSTRAINT `fk_user_preferences_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
