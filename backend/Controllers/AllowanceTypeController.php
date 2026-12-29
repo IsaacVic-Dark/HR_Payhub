@@ -61,8 +61,9 @@ class AllowanceTypeController
             }
 
             if (!empty($_GET['search'])) {
-                $where[] = '(name LIKE :search OR code LIKE :search)';
-                $params[':search'] = '%' . $_GET['search'] . '%';
+                $where[] = '(name LIKE :search_name OR code LIKE :search_code)';
+                $params[':search_name'] = '%' . $_GET['search'] . '%';
+                $params[':search_code'] = '%' . $_GET['search'] . '%';
             }
 
             $whereClause = implode(' AND ', $where);
