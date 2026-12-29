@@ -52,8 +52,9 @@ class DepartmentController
             }
 
             if ($search) {
-                $conditions[] = "(d.name LIKE :search OR d.code LIKE :search)";
-                $params[':search'] = "%$search%";
+                $conditions[] = "(d.name LIKE :search_name OR d.code LIKE :search_code)";
+                $params[':search_name'] = "%$search%";
+                $params[':search_code'] = "%$search%";
             }
 
             $where = "WHERE " . implode(" AND ", $conditions);
