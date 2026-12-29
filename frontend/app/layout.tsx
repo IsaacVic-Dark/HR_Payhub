@@ -1,3 +1,4 @@
+import { RecordViewProvider } from "@/components/preferences/record-view-provider";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AuthProvider } from "@/lib/AuthContext"; 
@@ -29,10 +30,12 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <AuthProvider>
+          <RecordViewProvider>
           <TooltipProvider>
             {children}
             <Toaster richColors position="bottom-right" />
           </TooltipProvider>
+          </RecordViewProvider>
         </AuthProvider>
       </body>
     </html>
