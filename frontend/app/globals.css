@@ -213,3 +213,135 @@
 /* Hide the scrollbar on the sidebar's nav list (it scrolls, it just isn't shown). */
 .nav-scroll { scrollbar-width: none; }
 .nav-scroll::-webkit-scrollbar { display: none; }
+
+/* ── Full-page record view ─────────────────────────────────────────────────
+   Deliberately unlayered so it wins over the utility classes each drawer
+   already has for its side-panel layout. */
+[data-drawer-page] {
+  --record-bg: color-mix(in srgb, var(--color-brand) 9%, #fff);
+  --record-panel: color-mix(in srgb, var(--color-brand) 2%, #f7f8fa);
+  min-height: calc(100dvh - 3.5rem);
+  padding: 1.25rem 1.25rem 2rem;
+  background: var(--record-bg);
+  border-top-left-radius: 1rem;
+  container-type: inline-size;
+  user-select: text;
+}
+[data-drawer-page][hidden] { display: none; }
+[data-drawer-top] { display: flex; flex-direction: column; gap: 1.25rem; }
+[data-drawer-top] > button { align-self: flex-start; }
+[data-drawer-page] [data-slot="drawer-header"] {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1.5rem 1.75rem;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+/* The header's own close/expand buttons give way to the page controls. */
+[data-drawer-page] [data-drawer-heading] [data-slot="drawer-close"],
+[data-drawer-page] [data-page-hidden] { display: none !important; }
+
+/* Grey content panel: alert and figures on top, sections below. */
+[data-drawer-highlights],
+[data-drawer-page] > :not([data-drawer-top]) {
+  padding: 1.25rem;
+  background: var(--record-panel);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+[data-drawer-highlights] { display: flex; flex-direction: column; gap: 1rem; }
+[data-drawer-page] > :not([data-drawer-top]) { overflow: visible; margin: 1.25rem 0 0; }
+/* Join the two halves of the panel. */
+[data-drawer-page] > [data-drawer-top]:has([data-drawer-highlights]) + * {
+  margin-top: 0;
+  border-top: 0;
+  border-radius: 0 0 0.75rem 0.75rem;
+}
+[data-drawer-page] > [data-drawer-top]:has(+ *) [data-drawer-highlights] {
+  border-bottom: 0;
+  padding-bottom: 0;
+  border-radius: 0.75rem 0.75rem 0 0;
+}
+/* A form or tabs wrapper holds the panel styling; don't draw it twice. */
+[data-drawer-page] > * form[data-drawer-cards] { background: none; border: 0; }
+
+/* Tabs as a pill bar */
+[data-drawer-page] [data-slot="tabs-list"] {
+  height: auto;
+  margin: 0 0 1rem;
+  padding: 0.3rem;
+  gap: 0.25rem;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+[data-drawer-page] [data-slot="tabs-trigger"] { padding: 0.5rem 1rem; border-radius: 0.5rem; }
+[data-drawer-page] [data-slot="tabs-trigger"][data-state="active"] { background: var(--color-brand); color: #fff; }
+[data-drawer-page] [data-slot="tabs-content"] { padding: 0; }
+
+/* Two equal columns; each card is as tall as its content and stacks tightly. */
+[data-drawer-page] [data-drawer-cards] { columns: 2; column-gap: 1rem; }
+[data-drawer-page] [data-drawer-cards] > * {
+  break-inside: avoid;
+  margin: 0 0 1rem !important;
+  padding: 1.5rem !important;
+  background: #fff !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 0.75rem !important;
+}
+[data-drawer-page] [data-drawer-cards] h3 { font-size: 1.125rem; color: var(--foreground); }
+[data-drawer-page] [data-drawer-cards] h3 > svg { display: none; }
+/* Wide content spans both columns. */
+[data-drawer-page] [data-drawer-cards] > :is(.grid-cols-3, [data-wide], :has(table), :has(textarea), :has(> .animate-spin)) {
+  column-span: all;
+}
+/* Three-figure summaries become separate stat cards. */
+[data-drawer-page] [data-drawer-cards] > .grid-cols-3 {
+  gap: 1rem;
+  padding: 0 !important;
+  background: none !important;
+  border: 0 !important;
+}
+[data-drawer-page] [data-drawer-cards] > .grid-cols-3 > * {
+  padding: 1rem 1.25rem;
+  text-align: left;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+@container (max-width: 720px) {
+  [data-drawer-page] [data-drawer-cards] { columns: 1; }
+}
+
+/* Footer buttons inside the header's ⋮ menu */
+[data-drawer-menu] {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.25rem);
+  z-index: 30;
+  min-width: 13rem;
+  padding: 0.375rem;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+[data-drawer-actions="menu"],
+[data-drawer-actions="menu"] div { display: flex; flex-direction: column; align-items: stretch; gap: 0.125rem; margin: 0; }
+[data-drawer-actions="menu"] :is(button, a) {
+  justify-content: flex-start;
+  width: 100%;
+  margin: 0;
+  background: transparent !important;
+  color: var(--foreground) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+[data-drawer-actions="menu"] :is(button, a):hover:not(:disabled) { background: var(--muted) !important; }
+[data-drawer-actions="menu"] [data-slot="drawer-close"] { display: none; }
+
+/* Form footers stay visible in the header. */
+[data-drawer-actions="inline"] > div { display: flex; align-items: center; gap: 0.5rem; margin: 0; }
+[data-drawer-actions="inline"] [data-slot="drawer-close"] { display: none; }
