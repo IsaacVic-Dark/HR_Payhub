@@ -4,6 +4,7 @@ use App\Services\Router;
 use App\Controllers\OrganizationController;
 use App\Controllers\OrganizationConfigController;
 use App\Controllers\UserController;
+use App\Controllers\UserPreferenceController;
 use App\Controllers\EmployeeController;
 use App\Controllers\PayrunController;
 use App\Controllers\PayrunDetailController;
@@ -45,6 +46,10 @@ Router::post('/api/v1/auth/refresh', AuthController::class . '@refreshToken');
 // Authenticated routes
 Router::post('/api/v1/auth/logout',  [AuthController::getInstance(), 'logout'], ['AuthMiddleware']);
 Router::get('/api/v1/auth/me', [AuthController::getInstance(), 'me'], ['AuthMiddleware']);
+
+// The signed-in user's own display preferences
+Router::get('/api/v1/auth/preferences', UserPreferenceController::class . '@show', ['AuthMiddleware']);
+Router::put('/api/v1/auth/preferences', UserPreferenceController::class . '@update', ['AuthMiddleware']);
 
 // DEV ONLY - real accounts for the login page's "Demo accounts" panel.
 // Answers 404 unless APP_ENVIRONMENT="Development" AND DEV_DEMO_CREDENTIALS="true".
