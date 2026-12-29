@@ -26,8 +26,10 @@ class CountryController
             $params = [];
 
             if ($search) {
-                $where[] = "(name LIKE :search OR iso2 LIKE :search OR iso3 LIKE :search)";
-                $params[':search'] = '%' . $search . '%';
+                $where[] = "(name LIKE :search_name OR iso2 LIKE :search_iso2 OR iso3 LIKE :search_iso3)";
+                $params[':search_name'] = '%' . $search . '%';
+                $params[':search_iso2'] = '%' . $search . '%';
+                $params[':search_iso3'] = '%' . $search . '%';
             }
 
             if ($isActive !== null && $isActive !== '') {
