@@ -690,20 +690,21 @@ class OvertimeApprovalController
                 $detailId = $existingDetail[0]->id;
                 DB::raw(
                     "UPDATE payrun_details
-                     SET overtime_amount   = overtime_amount   + :ot,
+                     SET overtime_amount   = overtime_amount   + :ot_amount,
                          nssf              = nssf              + :nssf,
                          shif              = shif              + :shif,
                          housing_levy      = housing_levy      + :housing,
                          taxable_income    = taxable_income    + :taxable,
                          tax_before_relief = tax_before_relief + :taxbefore,
                          paye              = paye              + :paye,
-                         gross_pay         = gross_pay         + :ot,
+                         gross_pay         = gross_pay         + :ot_gross,
                          total_deductions  = total_deductions  + :totaldeduct,
                          net_pay           = net_pay           + :netpay,
                          updated_at        = NOW()
                      WHERE id = :id",
                     [
-                        ':ot' => $overtimeAmount,
+                        ':ot_amount' => $overtimeAmount,
+                        ':ot_gross' => $overtimeAmount,
                         ':nssf' => $deltaNssf,
                         ':shif' => $deltaShif,
                         ':housing' => $deltaHousingLevy,
