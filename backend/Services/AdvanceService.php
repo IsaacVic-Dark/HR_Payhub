@@ -1589,8 +1589,18 @@ class AdvanceService
             $params[':to'] = $filters['to'];
         }
         if (!empty($filters['name'])) {
-            $where[] = "(CONCAT(e.firstname, ' ', e.surname) LIKE :name OR e.employee_number LIKE :name OR a.advance_number LIKE :name)";
-            $params[':name'] = '%' . trim($filters['name']) . '%';
+            // Every typed word must match, so name order and middle names don't matter.
+            // Each placeholder is unique: PDO cannot reuse a name when emulated prepares are off.
+            $words = preg_split('/\s+/', trim((string) $filters['name']), -1, PREG_SPLIT_NO_EMPTY);
+            foreach ($words as $i => $word) {
+                $where[] = "(CONCAT_WS(' ', e.firstname, e.middlename, e.surname) LIKE :name{$i}"
+                    . " OR e.employee_number LIKE :number{$i}"
+                    . " OR a.advance_number LIKE :advance{$i})";
+                $like = '%' . $word . '%';
+                $params[":name{$i}"]    = $like;
+                $params[":number{$i}"]  = $like;
+                $params[":advance{$i}"] = $like;
+            }
         }
         if (!empty($filters['month']) && ctype_digit((string) $filters['month'])) {
             $where[] = 'MONTH(a.request_date) = :month';
