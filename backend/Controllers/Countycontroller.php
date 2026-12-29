@@ -28,8 +28,9 @@ class CountyController
             $params = [':country_id' => $countryId];
 
             if ($search) {
-                $where[] = "(name LIKE :search OR code LIKE :search)";
-                $params[':search'] = '%' . $search . '%';
+                $where[] = "(name LIKE :search_name OR code LIKE :search_code)";
+                $params[':search_name'] = '%' . $search . '%';
+                $params[':search_code'] = '%' . $search . '%';
             }
 
             if ($isActive !== null && $isActive !== '') {
