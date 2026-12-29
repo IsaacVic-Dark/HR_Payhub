@@ -980,6 +980,18 @@ class EmployeeController
                 );
             }
 
+            // Deleting cascades to payslips, P9s, loans and leave records, so only
+            // allow it for employees with no history. Others can be deactivated.
+            foreach (['payrun_details' => 'employee_id', 'payslips' => 'employee_id', 'p9forms' => 'employeeid', 'loans' => 'employee_id', 'leaves' => 'employee_id', 'advances' => 'employee_id'] as $table => $column) {
+                if (!empty(DB::table($table)->selectAllWhere($column, $id))) {
+                    return responseJson(
+                        success: false,
+                        message: "This employee has payroll or leave history. Deactivate them instead.",
+                        code: 409
+                    );
+                }
+            }
+
             $deleted = DB::table('employees')->delete('id', $id);
             if ($deleted) {
                 return responseJson(
